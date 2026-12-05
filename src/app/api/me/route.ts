@@ -15,7 +15,7 @@ export const GET = route(async () => {
 
 const patch = z.object({
   name: z.string().trim().min(2).max(80).optional(),
-  phone: z.string().trim().regex(/^\+?[0-9 ]{9,15}$/, "Telefone inválido").or(z.literal("")).optional(),
+  phone: z.string().trim().regex(/^\+?[0-9 ]{9,15}$/, "Téléphone invalide").or(z.literal("")).optional(),
   marketingConsent: z.boolean().optional(),
 });
 export const PATCH = route(async (req) => {
@@ -29,7 +29,7 @@ export const PATCH = route(async (req) => {
 export const DELETE = route(async (req) => {
   const u = await requireUser({ allowSuspended: true });
   const { password } = z.object({ password: z.string().min(1) }).parse(await req.json());
-  if (!(await verifyPassword(password, u.passwordHash))) throw new HttpError(401, "Palavra-passe incorreta");
+  if (!(await verifyPassword(password, u.passwordHash))) throw new HttpError(401, "Mot de passe incorrect");
   const [assets, gens] = await Promise.all([
     prisma.asset.findMany({ where: { userId: u.id } }),
     prisma.generation.findMany({ where: { userId: u.id, videoPath: { not: null } } }),

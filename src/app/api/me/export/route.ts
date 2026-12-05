@@ -13,11 +13,11 @@ export const GET = route(async () => {
       generations: { select: { id: true, mode: true, prompt: true, status: true, creditsCost: true, createdAt: true } },
       transactions: { select: { amount: true, reason: true, createdAt: true } },
       invoices: { select: { number: true, amountCents: true, currency: true, createdAt: true } },
-      orders: { select: { kind: true, plan: true, amountKz: true, status: true, createdAt: true } },
+      orders: { select: { kind: true, plan: true, amountEur: true, status: true, createdAt: true } },
       assets: { select: { id: true, kind: true, createdAt: true, consentConfirmed: true } },
     },
   });
   return new NextResponse(JSON.stringify(data, null, 2), {
-    headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="meus-dados.json"' },
+    headers: { "Content-Type": "application/json", "Content-Disposition": 'attachment; filename="mes-donnees.json"' },
   });
 });

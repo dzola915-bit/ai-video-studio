@@ -5,8 +5,9 @@ import { SESSION_COOKIE, SESSION_TTL_SECONDS, signSession, verifySession } from 
 import { env } from "./env";
 import type { User } from "@prisma/client";
 
+/** Erreur HTTP ; le message est une clé i18n (portugais) traduite à la réponse. */
 export class HttpError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public vars?: Record<string, string | number>) {
     super(message);
   }
 }
@@ -40,13 +41,13 @@ export async function getCurrentUser(): Promise<User | null> {
 
 export async function requireUser(opts: { allowSuspended?: boolean } = {}): Promise<User> {
   const user = await getCurrentUser();
-  if (!user) throw new HttpError(401, "Sessão expirada, inicie sessão");
-  if (user.status === "SUSPENDED" && !opts.allowSuspended) throw new HttpError(403, "Conta suspensa. Contacte o suporte.");
+  if (!user) throw new HttpError(401, "Session expirée, reconnectez-vous");
+  if (user.status === "SUSPENDED" && !opts.allowSuspended) throw new HttpError(403, "Compte suspendu. Contactez le support.");
   return user;
 }
 
 export async function requireAdmin(): Promise<User> {
   const user = await requireUser();
-  if (user.role !== "ADMIN") throw new HttpError(403, "Acesso reservado ao administrador");
+  if (user.role !== "ADMIN") throw new HttpError(403, "Accès réservé à l'administrateur");
   return user;
 }

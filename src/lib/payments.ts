@@ -4,7 +4,6 @@ import { addCredits } from "./credits";
 import { HttpError } from "./auth";
 import { PLANS, PERIOD_DAYS, TOPUP, type PlanId } from "./plans";
 import { sendEmail, templates, type PaymentInstructions } from "./email";
-import * as proxypay from "./proxypay";
 import { stripe, stripeConfigured } from "./stripe";
 import { logError } from "./errors";
 import type { PaymentOrder, User } from "@prisma/client";
@@ -12,18 +11,17 @@ import type { PaymentOrder, User } from "@prisma/client";
 const DAY = 86_400_000;
 const ORDER_TTL_DAYS = 5;
 
-export type PaymentMethod = "manual" | "proxypay" | "stripe";
+export type PaymentMethod = "manual" | "stripe";
 
 export function availableMethods(): PaymentMethod[] {
   const m: PaymentMethod[] = [];
-  if (proxypay.proxypayConfigured()) m.push("proxypay");
-  if (process.env.BANK_IBAN || process.env.MCX_EXPRESS_PHONE) m.push("manual");
   if (stripeConfigured()) m.push("stripe");
+  if (process.env.BANK_IBAN) m.push("manual");
   return m;
 }
 
 export function orderLabel(o: Pick<PaymentOrder, "kind" | "plan">) {
-  return o.kind === "TOPUP" ? `Recarga ${TOPUP.credits} créditos` : `Plano ${PLANS[o.plan as PlanId]?.name ?? o.plan} (30 dias)`;
+  return o.kind === "TOPUP" ? `Recharge ${TOPUP.credits} crédits` : `Plan ${PLANS[o.plan as PlanId]?.name ?? o.plan} (30 jours)`;
 }
 
 /** Código curto que o cliente coloca no descritivo da transferência para identificação. */
@@ -31,23 +29,21 @@ const orderCode = () => "AVS" + crypto.randomInt(100000, 999999);
 
 export function instructions(o: PaymentOrder): PaymentInstructions {
   const lines: [string, string][] = [];
-  if (o.provider === "proxypay") {
-    lines.push(["Entidade", o.entity ?? ""], ["Referência", o.reference ?? ""], ["Onde pagar", "ATM Multicaixa, Multicaixa Express ou Internet Banking → Pagamentos → Por referência"]);
-  } else if (o.provider === "manual") {
-    if (process.env.MCX_EXPRESS_PHONE) lines.push(["Multicaixa Express (nº)", process.env.MCX_EXPRESS_PHONE]);
-    if (process.env.BANK_NAME) lines.push(["Banco", process.env.BANK_NAME]);
-    if (process.env.BANK_ACCOUNT_HOLDER) lines.push(["Titular", process.env.BANK_ACCOUNT_HOLDER]);
+  if (o.provider === "manual") {
+    if (process.env.BANK_NAME) lines.push(["Banque", process.env.BANK_NAME]);
+    if (process.env.BANK_ACCOUNT_HOLDER) lines.push(["Titulaire", process.env.BANK_ACCOUNT_HOLDER]);
     if (process.env.BANK_IBAN) lines.push(["IBAN", process.env.BANK_IBAN]);
-    lines.push(["Válido até", o.expiresAt.toLocaleDateString("pt-AO")]);
+    if (process.env.BANK_BIC) lines.push(["BIC", process.env.BANK_BIC]);
+    lines.push(["Valable jusqu'au", o.expiresAt.toLocaleDateString("fr-FR")]);
   }
-  return { amountKz: o.amountKz, label: orderLabel(o), orderCode: o.reference ?? o.id, lines };
+  return { amountEur: o.amountEur, label: orderLabel(o), orderCode: o.reference ?? o.id, lines };
 }
 
 /** Cria (ou reutiliza) uma encomenda pendente. */
 export async function createOrder(user: User, kind: "SUBSCRIPTION" | "TOPUP", method: PaymentMethod, plan?: PlanId, opts: { renewal?: boolean } = {}) {
-  if (!availableMethods().includes(method)) throw new HttpError(400, "Método de pagamento indisponível");
-  if (kind === "SUBSCRIPTION" && (!plan || plan === "FREE" || !PLANS[plan])) throw new HttpError(400, "Plano inválido");
-  const amountKz = kind === "TOPUP" ? TOPUP.priceKz : PLANS[plan!].priceKz;
+  if (!availableMethods().includes(method)) throw new HttpError(400, "Moyen de paiement indisponible");
+  if (kind === "SUBSCRIPTION" && (!plan || plan === "FREE" || !PLANS[plan])) throw new HttpError(400, "Plan invalide");
+  const amountEur = kind === "TOPUP" ? TOPUP.priceEur : PLANS[plan!].priceEur;
 
   const existing = await prisma.paymentOrder.findFirst({
     where: { userId: user.id, status: "PENDING", kind, plan: plan ?? null, provider: method, expiresAt: { gt: new Date() } },
@@ -55,23 +51,13 @@ export async function createOrder(user: User, kind: "SUBSCRIPTION" | "TOPUP", me
   if (existing && method !== "stripe") return existing;
 
   const open = await prisma.paymentOrder.count({ where: { userId: user.id, status: "PENDING" } });
-  if (open >= 5) throw new HttpError(429, "Tem demasiadas encomendas pendentes. Cancele uma primeiro.");
+  if (open >= 5) throw new HttpError(429, "Trop de commandes en attente. Annulez-en une d'abord.");
 
   const expiresAt = new Date(Date.now() + ORDER_TTL_DAYS * DAY);
   let order = await prisma.paymentOrder.create({
-    data: { userId: user.id, provider: method, kind, plan: plan ?? null, amountKz, expiresAt, reference: method === "manual" ? orderCode() : null },
+    data: { userId: user.id, provider: method, kind, plan: plan ?? null, amountEur, expiresAt, reference: method === "manual" ? orderCode() : null },
   });
 
-  if (method === "proxypay") {
-    try {
-      const ref = await proxypay.createReference(amountKz, expiresAt, order.id);
-      order = await prisma.paymentOrder.update({ where: { id: order.id }, data: ref });
-    } catch (e) {
-      await prisma.paymentOrder.update({ where: { id: order.id }, data: { status: "CANCELED" } });
-      await logError("payment:proxypay", e, { orderId: order.id }, user.id);
-      throw new HttpError(502, "Não foi possível gerar a referência Multicaixa. Tente novamente.");
-    }
-  }
 
   if (method !== "stripe") {
     const instr = instructions(order);
@@ -85,13 +71,12 @@ export async function createOrder(user: User, kind: "SUBSCRIPTION" | "TOPUP", me
 
 /** Sessão Stripe Checkout (pagamento único) para clientes internacionais com cartão. */
 export async function stripeCheckoutUrl(order: PaymentOrder, user: User) {
-  const kzPerEur = Number(process.env.KZ_PER_EUR ?? 1000);
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
     customer_email: user.email,
     client_reference_id: user.id,
     metadata: { orderId: order.id },
-    line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round((order.amountKz / kzPerEur) * 100), product_data: { name: orderLabel(order) } } }],
+    line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(order.amountEur * 100), product_data: { name: orderLabel(order) } } }],
     success_url: `${process.env.APP_URL}/app/billing?paid=1`,
     cancel_url: `${process.env.APP_URL}/app/billing`,
   });
@@ -105,12 +90,12 @@ async function nextInvoiceNumber() {
 }
 
 /** Confirma uma encomenda (idempotente) e ativa plano/créditos. */
-export async function markOrderPaid(orderId: string, info: { externalId?: string; confirmedBy?: string; amountKz?: number }) {
+export async function markOrderPaid(orderId: string, info: { externalId?: string; confirmedBy?: string; amountEur?: number }) {
   const order = await prisma.paymentOrder.findUnique({ where: { id: orderId }, include: { user: true } });
-  if (!order) throw new HttpError(404, "Encomenda não encontrada");
-  if (info.amountKz !== undefined && Math.round(info.amountKz) < order.amountKz) {
-    await logError("payment", "Montante recebido inferior ao esperado", { orderId, received: info.amountKz, expected: order.amountKz }, order.userId);
-    throw new HttpError(400, "Montante insuficiente");
+  if (!order) throw new HttpError(404, "Commande introuvable");
+  if (info.amountEur !== undefined && Math.round(info.amountEur) < order.amountEur) {
+    await logError("payment", "Montant reçu inférieur au montant attendu", { orderId, received: info.amountEur, expected: order.amountEur }, order.userId);
+    throw new HttpError(400, "Montant insuffisant");
   }
   const claimed = await prisma.paymentOrder.updateMany({
     where: { id: orderId, status: { in: ["PENDING", "EXPIRED"] } },
@@ -136,7 +121,7 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
   for (let i = 0; i < 3; i++) {
     try {
       await prisma.invoice.create({
-        data: { userId: u.id, number: await nextInvoiceNumber(), provider: order.provider, externalId: order.id, amountCents: order.amountKz * 100, currency: "AOA", status: "paid", description: orderLabel(order) },
+        data: { userId: u.id, number: await nextInvoiceNumber(), provider: order.provider, externalId: order.id, amountCents: order.amountEur * 100, currency: "EUR", status: "paid", description: orderLabel(order) },
       });
       break;
     } catch (e) {
@@ -146,15 +131,6 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
   await sendEmail(u.email, "orderPaid", templates.orderPaid(orderLabel(order), balance));
 }
 
-/** Callback ProxyPay → encontra a encomenda pela referência. */
-export async function handleProxyPayPayment(p: proxypay.ProxyPayPayment) {
-  const order = await prisma.paymentOrder.findUnique({ where: { reference: String(p.reference_id) } });
-  if (!order) {
-    await logError("payment:proxypay", "Pagamento sem encomenda correspondente", { payment: p });
-    return;
-  }
-  await markOrderPaid(order.id, { externalId: `proxypay:${p.id}`, amountKz: Number(p.amount) });
-}
 
 /** Tarefa diária: lembretes de renovação, expirações, recuperação de pagamentos. */
 export async function runBillingMaintenance() {
@@ -165,7 +141,6 @@ export async function runBillingMaintenance() {
   const exp = await prisma.paymentOrder.findMany({ where: { status: "PENDING", expiresAt: { lt: now } } });
   for (const o of exp) {
     await prisma.paymentOrder.update({ where: { id: o.id }, data: { status: "EXPIRED" } });
-    if (o.provider === "proxypay" && o.reference) await proxypay.deleteReference(o.reference);
     stats.expiredOrders++;
   }
 
@@ -176,7 +151,7 @@ export async function runBillingMaintenance() {
   for (const u of soon) {
     const pending = await prisma.paymentOrder.findFirst({ where: { userId: u.id, kind: "SUBSCRIPTION", status: "PENDING" } });
     if (pending) continue;
-    const methods = availableMethods().filter((m) => m !== "stripe");
+    const methods = availableMethods().filter((m) => m === "manual");
     if (!methods.length) continue;
     try {
       await createOrder(u, "SUBSCRIPTION", methods[0], u.plan as PlanId, { renewal: true });
@@ -194,17 +169,5 @@ export async function runBillingMaintenance() {
     stats.expiredPlans++;
   }
 
-  // 4) Recuperação ProxyPay (caso um webhook tenha falhado)
-  if (proxypay.proxypayConfigured()) {
-    try {
-      for (const p of await proxypay.listPayments()) {
-        await handleProxyPayPayment(p);
-        await proxypay.ackPayment(p.id);
-        stats.recoveredPayments++;
-      }
-    } catch (e) {
-      await logError("payment:proxypay", e, { phase: "recovery" });
-    }
-  }
   return stats;
 }

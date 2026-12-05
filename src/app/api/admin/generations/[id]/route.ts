@@ -8,8 +8,8 @@ import { refundGeneration } from "@/lib/credits";
 export const POST = route(async (_req, { params }: { params: { id: string } }) => {
   await requireAdmin();
   const g = await prisma.generation.findUnique({ where: { id: params.id } });
-  if (!g) throw new HttpError(404, "Geração não encontrada");
-  if (g.status === "QUEUED" || g.status === "PROCESSING") throw new HttpError(409, "Geração em curso");
+  if (!g) throw new HttpError(404, "Génération introuvable");
+  if (g.status === "QUEUED" || g.status === "PROCESSING") throw new HttpError(409, "Génération en cours");
   await refundGeneration(g.id);
   return NextResponse.json({ ok: true });
 });

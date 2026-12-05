@@ -10,19 +10,19 @@ import { addCredits } from "@/lib/credits";
 import { SIGNUP_BONUS } from "@/lib/plans";
 
 const schema = z.object({
-  name: z.string().trim().min(2, "Nome demasiado curto").max(80),
-  email: z.string().trim().toLowerCase().email("Email inválido").max(160),
-  phone: z.string().trim().regex(/^\+?[0-9 ]{9,15}$/, "Telefone inválido").optional().or(z.literal("")),
-  password: z.string().min(8, "Palavra-passe: mínimo 8 caracteres").max(128)
-    .regex(/[A-Za-z]/, "A palavra-passe deve conter letras").regex(/[0-9]/, "A palavra-passe deve conter números"),
-  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Deve aceitar os termos e a política de privacidade" }) }),
+  name: z.string().trim().min(2, "Nom trop court").max(80),
+  email: z.string().trim().toLowerCase().email("Email invalide").max(160),
+  phone: z.string().trim().regex(/^\+?[0-9 ]{9,15}$/, "Téléphone invalide").optional().or(z.literal("")),
+  password: z.string().min(8, "Mot de passe : 8 caractères minimum").max(128)
+    .regex(/[A-Za-z]/, "Le mot de passe doit contenir des lettres").regex(/[0-9]/, "Le mot de passe doit contenir des chiffres"),
+  acceptTerms: z.literal(true, { errorMap: () => ({ message: "Vous devez accepter les conditions et la politique de confidentialité" }) }),
   marketing: z.boolean().optional(),
 });
 
 export const POST = route(async (req) => {
   rateLimit(`register:${clientIp(req)}`, 5, 60 * 60 * 1000);
   const d = schema.parse(await req.json());
-  if (await prisma.user.findUnique({ where: { email: d.email } })) throw new HttpError(409, "Já existe uma conta com este email");
+  if (await prisma.user.findUnique({ where: { email: d.email } })) throw new HttpError(409, "Un compte existe déjà avec cet email");
   const verifyToken = crypto.randomBytes(32).toString("hex");
   const user = await prisma.user.create({
     data: {

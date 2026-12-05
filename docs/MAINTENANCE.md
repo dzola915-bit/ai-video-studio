@@ -3,13 +3,13 @@
 ## Routine quotidienne (5 minutes)
 1. `/admin#payments` → confirmer les paiements reçus sur le compte.
 2. Vérifier « Taxa de sucesso » (> 90 %) et « Erros técnicos ».
-3. Lire le rapport quotidien reçu par email (06:00, heure de Luanda).
+3. Lire le rapport quotidien reçu par email (vers 06:00–07:00, heure de Paris).
 
 ## Tâches automatiques (worker)
 | Quand | Action |
 |---|---|
 | toutes les 5 s | envoi/suivi des générations, bascule de fournisseur, remboursements, emails « vidéo prête » |
-| chaque jour 06:00 | rappels de renouvellement, expiration des plans et commandes, alertes crédits faibles, suppression des images inutilisées > 30 j, récupération ProxyPay, rapport admin |
+| chaque jour 06:00 | rappels de renouvellement, expiration des plans et commandes, alertes crédits faibles, suppression des images inutilisées > 30 j, rapport admin |
 
 Sans le service `worker`, les générations avancent quand même quand le client consulte sa page
 (sécurité), mais **le worker doit tourner en production**.

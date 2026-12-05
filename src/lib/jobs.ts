@@ -39,7 +39,7 @@ async function submit(g: Generation) {
   const tried: string[] = g.provider ? g.provider.split(">") : [];
   const candidates = candidateProviders(input).filter((p) => !tried.includes(p.id));
 
-  if (candidates.length === 0) return fail(g, "Nenhum fornecedor de vídeo disponível para este pedido.");
+  if (candidates.length === 0) return fail(g, "Aucun fournisseur vidéo disponible pour cette demande.");
 
   for (const p of candidates) {
     try {
@@ -58,15 +58,15 @@ async function submit(g: Generation) {
     }
   }
   const attempts = g.attempts + 1;
-  if (attempts >= MAX_ATTEMPTS) return fail(g, "Todos os fornecedores falharam. Créditos devolvidos.");
+  if (attempts >= MAX_ATTEMPTS) return fail(g, "Tous les fournisseurs ont échoué. Crédits remboursés.");
   await prisma.generation.update({ where: { id: g.id }, data: { attempts } }); // réessai au prochain cycle
 }
 
 /** Interroge le fournisseur pour une génération PROCESSING. */
 async function poll(g: Generation) {
   const p = g.provider ? getProvider(g.provider.split(">").pop()!) : undefined;
-  if (!p || !g.providerJobId) return fail(g, "Fornecedor não encontrado");
-  if (g.startedAt && Date.now() - g.startedAt.getTime() > JOB_TIMEOUT_MS) return fail(g, "Tempo de geração excedido");
+  if (!p || !g.providerJobId) return fail(g, "Fournisseur introuvable");
+  if (g.startedAt && Date.now() - g.startedAt.getTime() > JOB_TIMEOUT_MS) return fail(g, "Délai de génération dépassé");
 
   let s;
   try {

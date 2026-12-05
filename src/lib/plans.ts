@@ -1,44 +1,43 @@
-// Catálogo comercial (Angola): planos, créditos e custos por modo. Partilhado cliente/servidor.
-// Preços em Kwanza (AOA). Ajuste aqui e reinicie a aplicação.
+// Catalogue : plans, crédits et coût par mode. Partagé client/serveur. Prix en euros (TTC).
 
 export type PlanId = "FREE" | "STARTER" | "PRO" | "BUSINESS";
 
-export const CURRENCY = "AOA";
-export const fmtKz = (kz: number) => new Intl.NumberFormat("pt-AO").format(kz) + " Kz";
+export const CURRENCY = "EUR";
+export const fmtEur = (eur: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: eur % 1 ? 2 : 0 }).format(eur);
 
 export const PLANS: Record<PlanId, {
-  name: string; priceKz: number; monthlyCredits: number; maxDuration: number; concurrent: number;
-  features: string[]; stripePriceEnv?: string; highlight?: boolean;
+  name: string; priceEur: number; monthlyCredits: number; maxDuration: number; concurrent: number;
+  features: string[]; highlight?: boolean;
 }> = {
-  FREE: { name: "Teste", priceKz: 0, monthlyCredits: 0, maxDuration: 5, concurrent: 1,
-    features: ["20 créditos grátis", "Vídeos de 5 s", "Todos os modos para testar"] },
-  STARTER: { name: "Starter", priceKz: 15000, monthlyCredits: 200, maxDuration: 5, concurrent: 2, stripePriceEnv: "STRIPE_PRICE_STARTER",
-    features: ["200 créditos / mês", "Vídeos até 5 s", "Todos os modos IA", "Download HD", "Uso comercial"] },
-  PRO: { name: "Pro", priceKz: 45000, monthlyCredits: 600, maxDuration: 10, concurrent: 4, stripePriceEnv: "STRIPE_PRICE_PRO", highlight: true,
-    features: ["600 créditos / mês", "Vídeos até 10 s", "Human AI & Cinematic", "Fila prioritária", "Uso comercial"] },
-  BUSINESS: { name: "Business", priceKz: 135000, monthlyCredits: 2000, maxDuration: 10, concurrent: 8, stripePriceEnv: "STRIPE_PRICE_BUSINESS",
-    features: ["2 000 créditos / mês", "Vídeos até 10 s", "8 gerações em simultâneo", "Suporte prioritário WhatsApp", "Faturação empresa"] },
+  FREE: { name: "Essai", priceEur: 0, monthlyCredits: 0, maxDuration: 5, concurrent: 1,
+    features: ["20 crédits offerts", "Vidéos de 5 s", "Tous les modes à tester"] },
+  STARTER: { name: "Starter", priceEur: 19, monthlyCredits: 200, maxDuration: 5, concurrent: 2,
+    features: ["200 crédits / mois", "Vidéos jusqu'à 5 s", "Tous les modes IA", "Téléchargement HD", "Usage commercial"] },
+  PRO: { name: "Pro", priceEur: 49, monthlyCredits: 600, maxDuration: 10, concurrent: 4, highlight: true,
+    features: ["600 crédits / mois", "Vidéos jusqu'à 10 s", "Human AI & Cinematic", "File prioritaire", "Usage commercial"] },
+  BUSINESS: { name: "Business", priceEur: 149, monthlyCredits: 2000, maxDuration: 10, concurrent: 8,
+    features: ["2 000 crédits / mois", "Vidéos jusqu'à 10 s", "8 générations simultanées", "Support prioritaire", "Facturation entreprise"] },
 };
 
 export const PAID_PLANS = ["STARTER", "PRO", "BUSINESS"] as const;
-export const TOPUP = { credits: 100, priceKz: 10000, stripePriceEnv: "STRIPE_PRICE_TOPUP_100" };
+export const TOPUP = { credits: 100, priceEur: 12 };
 export const SIGNUP_BONUS = 20;
 export const LOW_CREDITS_THRESHOLD = 20;
 export const PERIOD_DAYS = 30;
 
 export const MODES = {
   TEXT_TO_VIDEO: { label: "Text to Video", icon: "✍️", needsImage: false, baseCredits: 10,
-    desc: "Descreva uma cena, a IA filma-a." },
+    desc: "Décrivez une scène, l'IA la filme." },
   IMAGE_TO_VIDEO: { label: "Image to Video", icon: "🖼️", needsImage: true, baseCredits: 10,
-    desc: "Dê vida a qualquer imagem." },
+    desc: "Donnez vie à n'importe quelle image." },
   PRODUCT_TO_VIDEO: { label: "Product to Video", icon: "📦", needsImage: true, baseCredits: 15,
-    desc: "A foto do seu produto em vídeo de estúdio." },
-  HUMAN_AI_VIDEO: { label: "Human AI Video", icon: "🧑🏾‍💼", needsImage: true, baseCredits: 20,
-    desc: "Um apresentador IA segura e apresenta o seu produto." },
+    desc: "Votre photo produit en vidéo studio." },
+  HUMAN_AI_VIDEO: { label: "Human AI Video", icon: "🧑‍💼", needsImage: true, baseCredits: 20,
+    desc: "Un présentateur IA tient et présente votre produit." },
   ADVERTISING_VIDEO: { label: "Advertising Video", icon: "📣", needsImage: false, baseCredits: 15,
-    desc: "Anúncio dinâmico para redes sociais." },
+    desc: "Spot publicitaire dynamique pour les réseaux." },
   CINEMATIC_VIDEO: { label: "Cinematic Video", icon: "🎬", needsImage: false, baseCredits: 20,
-    desc: "Visual de cinema: luz, profundidade, movimentos de câmara." },
+    desc: "Rendu cinéma : lumière, profondeur, mouvements de caméra." },
 } as const;
 
 export type ModeId = keyof typeof MODES;

@@ -1,8 +1,7 @@
-# 🎬 AI Video Studio Pro — SaaS de génération vidéo IA (Angola)
+# 🎬 AI Video Studio Pro — SaaS de génération vidéo IA
 
-Plateforme SaaS complète : les clients s'abonnent en **Kwanza** et génèrent des vidéos IA
-(texte, image, produit, présentateur IA, publicité, cinéma). Interface en **portugais (Angola)**,
-paiement **Multicaixa Express / virement / référence Multicaixa**, carte internationale en option.
+Plateforme SaaS complète, en français : abonnements en euros et génération de vidéos IA
+(texte, image, produit, présentateur IA, publicité, cinéma). Paiement par **carte (Stripe)** ou **virement**.
 
 ![Accueil](docs/screenshots/01-accueil.png)
 
@@ -14,7 +13,7 @@ paiement **Multicaixa Express / virement / référence Multicaixa**, carte inter
 | Modes IA | Text, Image, Product, Human AI (présentateur fictif tient votre produit), Advertising, Cinematic |
 | Moteur | Multi-fournisseurs (fal.ai, Replicate, Runway) + bascule automatique, file d'attente, verrous, reprises, délai max, rapatriement des vidéos |
 | Crédits | Débit **atomique** avant tout appel payant, remboursement automatique en cas d'échec, journal complet |
-| Paiements | Virement / Multicaixa Express (validation admin en 1 clic), ProxyPay (références Multicaixa automatiques), Stripe (option) |
+| Paiements | Carte bancaire (Stripe Checkout), virement (validation admin en 1 clic) |
 | Abonnements | Starter / Pro / Business prépayés 30 jours, rappels de renouvellement, expiration, annulation, recharges, reçus |
 | Admin | Revenus, MRR, coûts API & marge, utilisateurs, crédits, suspension, paiements à valider, générations, remboursements, erreurs |
 | Automatisation | Emails : confirmation, vidéo prête, échec, crédits faibles, paiement, renouvellement, expiration, rapport quotidien admin |
@@ -37,9 +36,7 @@ Avec `ENABLE_MOCK_PROVIDER=true`, tout fonctionne **sans clé API** (vidéo de d
 
 - [Installation](docs/INSTALLATION.md)
 - [Déploiement en production](docs/DEPLOIEMENT.md)
-- [Paiements en Angola](docs/PAIEMENTS-ANGOLA.md)
 - [Maintenance & exploitation](docs/MAINTENANCE.md)
-- [Plan de lancement commercial en Angola](docs/LANCEMENT-ANGOLA.md)
 
 ## Tests
 

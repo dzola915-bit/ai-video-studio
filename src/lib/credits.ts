@@ -12,7 +12,7 @@ export async function debitCredits(userId: string, amount: number, reference: st
       where: { id: userId, credits: { gte: amount }, status: "ACTIVE" },
       data: { credits: { decrement: amount } },
     });
-    if (res.count !== 1) throw new HttpError(402, "Créditos insuficientes. Recarregue ou mude de plano.");
+    if (res.count !== 1) throw new HttpError(402, "Crédits insuffisants. Rechargez ou changez de plan.");
     const u = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { credits: true } });
     await tx.creditTransaction.create({
       data: { userId, amount: -amount, balanceAfter: u.credits, reason: "GENERATION", reference },
@@ -28,7 +28,7 @@ export async function addCredits(userId: string, amount: number, reason: string,
       data: { credits: { increment: amount }, ...(amount > 0 ? { lowCreditsNotifiedAt: null } : {}) },
       select: { credits: true },
     });
-    if (u.credits < 0) throw new HttpError(400, "O saldo não pode ficar negativo");
+    if (u.credits < 0) throw new HttpError(400, "Le solde ne peut pas devenir négatif");
     await tx.creditTransaction.create({ data: { userId, amount, balanceAfter: u.credits, reason, reference } });
     return u.credits;
   });

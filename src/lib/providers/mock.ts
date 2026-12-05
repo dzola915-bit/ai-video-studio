@@ -7,7 +7,7 @@ const DELAY_MS = Number(process.env.MOCK_DELAY_MS ?? 8000);
 
 export const mockProvider: VideoProvider = {
   id: "mock",
-  label: "Demo (sem custo)",
+  label: "Démo (gratuit)",
   isConfigured: () => process.env.ENABLE_MOCK_PROVIDER === "true",
   supports: () => true,
   estimateCostUsd: () => 0,

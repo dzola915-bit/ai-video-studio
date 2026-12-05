@@ -40,13 +40,13 @@ export function imageDimensions(buf: Buffer, mime: string): { width: number; hei
 }
 
 export function validateImage(buf: Buffer) {
-  if (buf.length === 0) throw new HttpError(400, "Ficheiro vazio");
-  if (buf.length > MAX_UPLOAD_BYTES) throw new HttpError(413, "Imagem demasiado pesada (máx. 10 MB)");
+  if (buf.length === 0) throw new HttpError(400, "Fichier vide");
+  if (buf.length > MAX_UPLOAD_BYTES) throw new HttpError(413, "Image trop lourde (10 Mo max)");
   const t = sniffImage(buf);
-  if (!t) throw new HttpError(415, "Formato não suportado: apenas JPEG, PNG ou WEBP");
+  if (!t) throw new HttpError(415, "Format non supporté : JPEG, PNG ou WEBP uniquement");
   const dim = imageDimensions(buf, t.mime);
-  if (!dim || dim.width < 256 || dim.height < 256) throw new HttpError(400, "Imagem demasiado pequena (mín. 256 px)");
-  if (dim.width > 8000 || dim.height > 8000) throw new HttpError(400, "Imagem demasiado grande (máx. 8000 px)");
+  if (!dim || dim.width < 256 || dim.height < 256) throw new HttpError(400, "Image trop petite (256 px minimum)");
+  if (dim.width > 8000 || dim.height > 8000) throw new HttpError(400, "Image trop grande (8000 px maximum)");
   const sha256 = crypto.createHash("sha256").update(buf).digest("hex");
   return { ...t, ...dim, sha256 };
 }

@@ -13,6 +13,6 @@ const BLOCKED = [
 export function moderatePrompt(prompt: string) {
   for (const re of BLOCKED) {
     if (re.test(prompt))
-      throw new HttpError(422, "Este conteúdo não é permitido (conteúdo sensível ou pessoa real identificável).");
+      throw new HttpError(422, "Ce contenu n'est pas autorisé (contenu sensible ou personne réelle identifiable).");
   }
 }

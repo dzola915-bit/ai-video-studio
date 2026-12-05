@@ -47,13 +47,13 @@ r = await u("/api/uploads", { method: "POST", body: bad });
 assert(r.status === 415, "ficheiro falso (não imagem) recusado");
 
 // Moderação + HUMAN consent
-r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "deepfake de Macron a dançar", duration: 5, aspect: "9:16" } });
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "deepfake de Macron qui danse", duration: 5, aspect: "9:16" } });
 assert(r.status === 422, "moderação: pessoa real / deepfake bloqueado");
-r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Apresenta o produto", duration: 5, aspect: "9:16", assetId } });
+r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Présente le produit", duration: 5, aspect: "9:16", assetId } });
 assert(r.status === 400, "Human AI exige aceitação das regras");
 
 // Geração Human AI (20 créditos)
-r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Apresenta o produto com entusiasmo", duration: 5, aspect: "9:16", assetId, presenter: "woman_pro", aiPersonConsent: true } });
+r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Présente le produit avec enthousiasme", duration: 5, aspect: "9:16", assetId, presenter: "woman_pro", aiPersonConsent: true } });
 assert(r.status === 201 && r.body.cost === 20, "geração criada (20 créditos)");
 const genId = r.body.id;
 assert((await prisma.user.findUnique({ where: { email } })).credits === 0, "créditos debitados antes da chamada API");
@@ -82,9 +82,9 @@ assert(r.status === 403, "não-admin não acede à API admin");
 
 // Pagamento manual
 r = await u("/api/billing/order", { method: "POST", json: { kind: "SUBSCRIPTION", plan: "PRO", method: "manual" } });
-assert(r.status === 200 && r.body.instructions.amountKz === 45000, "encomenda Pro criada (45 000 Kz) com instruções");
+assert(r.status === 200 && r.body.instructions.amountEur === 49, "commande Pro créée (49 €) avec instructions de virement");
 const orderId = r.body.orderId;
-r = await u(`/api/billing/order/${orderId}`, { method: "PATCH", json: { proofNote: "MCX-123456" } });
+r = await u(`/api/billing/order/${orderId}`, { method: "PATCH", json: { proofNote: "VIR-123456" } });
 assert(r.status === 200, "cliente declara o pagamento");
 
 const admin = client();
@@ -123,8 +123,8 @@ r = await fetch(BASE + "/api/cron/daily", { method: "POST" });
 assert(r.status === 401, "cron protegido por segredo");
 r = await fetch(BASE + "/api/cron/daily", { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
 assert(r.status === 200, "tarefa diária (renovações, alertas, relatório) executada");
-r = await fetch(BASE + "/api/webhooks/proxypay", { method: "POST", body: "{}", headers: { "x-signature": "fake" } });
-assert(r.status === 401, "webhook ProxyPay rejeita assinatura falsa");
+r = await fetch(BASE + "/api/webhooks/stripe", { method: "POST", body: "{}", headers: { "stripe-signature": "fake" } });
+assert(r.status === 400, "webhook Stripe rejette une signature falsifiée");
 
 console.log(`\n🎉 ${ok} verificações passaram`);
 await prisma.$disconnect();

@@ -1,4 +1,4 @@
-// Worker de geração: processa a fila em contínuo + tarefa diária às 06:00 (hora de Luanda).
+// Worker de geração: processa a fila em contínuo + tâche quotidienne às 06:00 (hora de Luanda).
 // Lançar: npm run worker  (em produção: serviço separado, ver docker-compose.yml)
 import { processPendingJobs } from "../src/lib/jobs";
 import { runDaily } from "../src/lib/daily";
@@ -11,16 +11,16 @@ process.on("SIGTERM", () => (stop = true));
 process.on("SIGINT", () => (stop = true));
 
 async function main() {
-  console.log(`🎬 Worker iniciado (intervalo ${INTERVAL} ms)`);
+  console.log(`🎬 Worker démarré (intervalle ${INTERVAL} ms)`);
   while (!stop) {
     try {
       const n = await processPendingJobs();
-      if (n) console.log(`[worker] ${n} geração(ões) processada(s)`);
+      if (n) console.log(`[worker] ${n} génération(s) traitée(s)`);
       const luanda = new Date(Date.now() + 3600_000); // UTC+1
       const day = luanda.toISOString().slice(0, 10);
       if (luanda.getUTCHours() >= 6 && lastDaily !== day) {
         lastDaily = day;
-        console.log("[worker] tarefa diária", await runDaily());
+        console.log("[worker] tâche quotidienne", await runDaily());
       }
     } catch (e) {
       console.error("[worker]", e);

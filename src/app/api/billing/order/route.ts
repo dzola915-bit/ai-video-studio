@@ -9,7 +9,7 @@ import type { PlanId } from "@/lib/plans";
 const schema = z.object({
   kind: z.enum(["SUBSCRIPTION", "TOPUP"]),
   plan: z.enum(["STARTER", "PRO", "BUSINESS"]).optional(),
-  method: z.enum(["manual", "proxypay", "stripe"]),
+  method: z.enum(["manual", "stripe"]),
 });
 
 export const POST = route(async (req) => {

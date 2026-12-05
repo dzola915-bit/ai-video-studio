@@ -16,7 +16,7 @@ model User {
   passwordHash         String
   name                 String?
   phone                String?
-  locale               String    @default("pt-AO")
+  locale               String    @default("fr")
   role                 String    @default("USER") // USER | ADMIN
   status               String    @default("ACTIVE") // ACTIVE | SUSPENDED
   suspendedReason      String?
@@ -112,9 +112,9 @@ model Invoice {
   userId          String
   user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   number          String   @unique // numéro interne de reçu (AVS-2026-000123)
-  provider        String // proxypay | manual | stripe
+  provider        String // manual | stripe
   externalId      String?  @unique
-  amountCents     Int // montant en centimes (Kwanza : cêntimos)
+  amountCents     Int // montant en centimes
   currency        String
   status          String
   hostedUrl       String?
@@ -125,21 +125,20 @@ model Invoice {
   @@index([userId])
 }
 
-// Commande de paiement locale (Multicaixa par référence / virement manuel / Stripe).
-// Les abonnements Multicaixa sont prépayés : une nouvelle référence est émise à chaque période.
+// Commande de paiement (carte Stripe ou virement validé par l admin).
+// Les abonnements sont prépayés par périodes de 30 jours.
 model PaymentOrder {
   id          String    @id @default(cuid())
   userId      String
   user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider    String // proxypay | manual | stripe
+  provider    String // manual | stripe
   kind        String // SUBSCRIPTION | TOPUP
   plan        String?
-  amountKz    Int
+  amountEur    Int
   status      String    @default("PENDING") // PENDING | PAID | EXPIRED | CANCELED
-  entity      String? // "Entidade" Multicaixa
-  reference   String?   @unique // référence de paiement (9 chiffres)
+  reference   String?   @unique // code à indiquer dans le libellé du virement
   externalId  String?   @unique // id de paiement côté prestataire
-  proofNote   String? // note du client (n° de transaction Multicaixa Express / virement)
+  proofNote   String? // référence du virement indiquée par le client
   expiresAt   DateTime
   paidAt      DateTime?
   confirmedBy String? // admin ayant validé (paiement manuel)

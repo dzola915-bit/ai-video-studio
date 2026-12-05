@@ -12,7 +12,8 @@
    - `CRON_SECRET` → `openssl rand -hex 24`
    - `DATABASE_URL`
    - `ADMIN_EMAIL`, `ADMIN_PASSWORD` (≥ 10 caractères)
-   - Paiement manuel : `BANK_NAME`, `BANK_ACCOUNT_HOLDER`, `BANK_IBAN`, `MCX_EXPRESS_PHONE`
+   - Paiement par carte : `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`
+   - Virement : `BANK_NAME`, `BANK_ACCOUNT_HOLDER`, `BANK_IBAN`, `BANK_BIC`
 3. Base de données : `docker compose -f docker-compose.dev.yml up -d` puis `npx prisma migrate deploy`
 4. Compte admin : `npm run db:seed`
 5. `npm run dev` + `npm run worker`
@@ -28,7 +29,7 @@
 | `*_COST_PER_SECOND_USD` | Coût estimé par seconde, utilisé pour le suivi des dépenses et de la marge |
 | `RESEND_API_KEY`, `EMAIL_FROM` | Envoi des emails (sinon affichés dans la console) |
 | `ADMIN_REPORT_EMAIL` | Reçoit le rapport quotidien et les alertes de nouvelles commandes |
-| `KZ_PER_USD`, `KZ_PER_EUR` | Taux de change pour le calcul de marge et le paiement par carte |
+| `EUR_PER_USD` | Taux de change pour calculer la marge (les API sont facturées en dollars) |
 
 ## Changer les prix
-Fichier `src/lib/plans.ts` : prix en Kwanza, crédits mensuels, coût en crédits de chaque mode.
+Fichier `src/lib/plans.ts` : prix en euros, crédits mensuels, coût en crédits de chaque mode.

@@ -13,10 +13,10 @@ export const POST = route(async (req) => {
   const file = form.get("file");
   const kind = String(form.get("kind") ?? "IMAGE");
   const consent = form.get("consent") === "true";
-  if (!(file instanceof File)) throw new HttpError(400, "Nenhum ficheiro recebido");
-  if (!["PRODUCT", "PERSON", "IMAGE"].includes(kind)) throw new HttpError(400, "Tipo inválido");
+  if (!(file instanceof File)) throw new HttpError(400, "Aucun fichier reçu");
+  if (!["PRODUCT", "PERSON", "IMAGE"].includes(kind)) throw new HttpError(400, "Type invalide");
   // Nunca utilizar uma foto sem que o cliente confirme ter os direitos / o consentimento da pessoa
-  if (!consent) throw new HttpError(400, "Confirme que tem os direitos sobre esta imagem e o consentimento das pessoas visíveis");
+  if (!consent) throw new HttpError(400, "Confirmez que vous avez les droits sur cette image et le consentement des personnes visibles");
 
   const buf = Buffer.from(await file.arrayBuffer());
   const info = validateImage(buf);

@@ -9,10 +9,10 @@ import { absPath, fileSize } from "@/lib/storage";
 export const GET = route(async (req, { params }: { params: { id: string } }) => {
   const user = await requireUser({ allowSuspended: true });
   const g = await prisma.generation.findUnique({ where: { id: params.id } });
-  if (!g || (g.userId !== user.id && user.role !== "ADMIN") || g.status !== "SUCCEEDED") throw new HttpError(404, "Vídeo não encontrado");
+  if (!g || (g.userId !== user.id && user.role !== "ADMIN") || g.status !== "SUCCEEDED") throw new HttpError(404, "Vidéo introuvable");
   const download = new URL(req.url).searchParams.has("download");
   if (!g.videoPath) {
-    if (!g.remoteVideoUrl) throw new HttpError(404, "Vídeo indisponível");
+    if (!g.remoteVideoUrl) throw new HttpError(404, "Vidéo indisponible");
     return NextResponse.redirect(g.remoteVideoUrl);
   }
   const size = await fileSize(g.videoPath);

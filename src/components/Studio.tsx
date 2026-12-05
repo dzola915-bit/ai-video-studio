@@ -5,17 +5,17 @@ import { MODES, MODE_IDS, DURATIONS, ASPECTS, creditCost, type ModeId } from "@/
 import { api } from "./api";
 
 const PRESENTERS = [
-  ["woman_pro", "👩🏾‍💼 Apresentadora profissional"], ["man_business", "👨🏾‍💼 Homem de negócios"],
-  ["woman_casual", "👩🏾 Jovem descontraída"], ["man_casual", "🧑🏾 Jovem streetwear"],
+  ["woman_pro", "👩‍💼 Présentatrice professionnelle"], ["man_business", "👨‍💼 Homme d'affaires"],
+  ["woman_casual", "👩 Jeune femme décontractée"], ["man_casual", "🧑 Jeune homme streetwear"],
 ];
-const STYLES = ["", "Luxo e elegante", "Colorido e alegre", "Minimalista", "Ambiente africano moderno", "Noturno néon"];
+const STYLES = ["", "Luxe et élégant", "Coloré et joyeux", "Minimaliste", "Parisien chic", "Néon nocturne"];
 const IDEAS: Record<ModeId, string> = {
-  TEXT_TO_VIDEO: "Pôr do sol sobre a baía de Luanda, vista aérea com drone, barcos a navegar",
-  IMAGE_TO_VIDEO: "O cabelo e o vestido movem-se suavemente com o vento, sorriso natural",
-  PRODUCT_TO_VIDEO: "Garrafa de perfume numa superfície de mármore com gotas de água e luz dourada",
-  HUMAN_AI_VIDEO: "Explica com entusiasmo porque este produto é perfeito para o dia a dia",
-  ADVERTISING_VIDEO: "Promoção de fim de semana numa loja de roupa moderna, -30% em tudo",
-  CINEMATIC_VIDEO: "Um carro clássico atravessa uma estrada no deserto do Namibe ao amanhecer",
+  TEXT_TO_VIDEO: "Coucher de soleil sur la Seine à Paris, vue aérienne au drone, péniches qui naviguent",
+  IMAGE_TO_VIDEO: "Les cheveux et la robe bougent doucement avec le vent, sourire naturel",
+  PRODUCT_TO_VIDEO: "Flacon de parfum sur un marbre avec des gouttes d'eau et une lumière dorée",
+  HUMAN_AI_VIDEO: "Explique avec enthousiasme pourquoi ce produit est parfait au quotidien",
+  ADVERTISING_VIDEO: "Promo du week-end dans une boutique de mode moderne, -30 % sur tout",
+  CINEMATIC_VIDEO: "Une voiture de collection traverse une route de Provence au lever du soleil",
 };
 
 export function Studio({ credits, maxDuration, verified, initialMode }: { credits: number; maxDuration: number; verified: boolean; initialMode: ModeId }) {
@@ -39,8 +39,8 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
 
   async function upload(file: File) {
     setErr("");
-    if (!rightsOk) return setErr("Confirme primeiro que tem os direitos sobre esta imagem.");
-    if (file.size > 10 * 1024 * 1024) return setErr("Imagem demasiado pesada (máx. 10 MB).");
+    if (!rightsOk) return setErr("Confirmez d'abord que vous avez les droits sur cette image.");
+    if (file.size > 10 * 1024 * 1024) return setErr("Image trop lourde (10 Mo max).");
     setUploading(true);
     const fd = new FormData();
     fd.append("file", file);
@@ -77,20 +77,20 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
 
         {m.needsImage && (
           <div className="card p-5">
-            <label className="label">{mode === "IMAGE_TO_VIDEO" ? "A sua imagem" : "Foto do produto"}</label>
+            <label className="label">{mode === "IMAGE_TO_VIDEO" ? "Votre image" : "Photo du produit"}</label>
             <label className="mb-3 flex gap-2 text-sm text-slate-300">
               <input type="checkbox" checked={rightsOk} onChange={(e) => setRightsOk(e.target.checked)} className="mt-1" />
-              <span>Confirmo que tenho os direitos sobre esta imagem e, se aparecer alguém, o <b>consentimento escrito</b> dessa pessoa.</span>
+              <span>Je confirme avoir les droits sur cette image et, si une personne y apparaît, son <b>consentement écrit</b>.</span>
             </label>
             {asset ? (
               <div className="flex items-center gap-4">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={asset.url} alt="" className="h-28 w-28 rounded-xl object-cover" />
-                <button onClick={() => setAsset(null)} className="btn-ghost text-xs">Mudar imagem</button>
+                <button onClick={() => setAsset(null)} className="btn-ghost text-xs">Changer d'image</button>
               </div>
             ) : (
               <label className={`flex h-36 cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-ink-600 text-sm text-slate-400 hover:border-brand-500 ${!rightsOk ? "opacity-50" : ""}`}>
-                {uploading ? "A enviar…" : <>📷 Clique ou fotografe<span className="text-xs text-slate-500">JPEG, PNG, WEBP · máx. 10 MB · mín. 256 px</span></>}
+                {uploading ? "Envoi…" : <>📷 Cliquez ou prenez une photo<span className="text-xs text-slate-500">JPEG, PNG, WEBP · 10 Mo max · 256 px min</span></>}
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!rightsOk || uploading}
                   onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               </label>
@@ -100,7 +100,7 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
 
         {mode === "HUMAN_AI_VIDEO" && (
           <div className="card p-5">
-            <label className="label">Apresentador IA (pessoa fictícia)</label>
+            <label className="label">Présentateur IA (personne fictive)</label>
             <div className="grid gap-2 sm:grid-cols-2">
               {PRESENTERS.map(([id, l]) => (
                 <button key={id} onClick={() => setPresenter(id)} className={`rounded-xl border px-3 py-2.5 text-left text-sm ${presenter === id ? "border-brand-500 bg-brand-500/10 text-white" : "border-ink-600 text-slate-300"}`}>{l}</button>
@@ -108,18 +108,18 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
             </div>
             <label className="mt-4 flex gap-2 text-sm text-slate-300">
               <input type="checkbox" checked={aiConsent} onChange={(e) => setAiConsent(e.target.checked)} className="mt-1" />
-              <span>Compreendo que o apresentador é uma <b>pessoa fictícia gerada por IA</b>; não o farei passar por uma pessoa real nem o usarei para enganar ou difamar.</span>
+              <span>Je comprends que le présentateur est une <b>personne fictive générée par IA</b> ; je ne le ferai pas passer pour une personne réelle et ne l'utiliserai pas pour tromper ou diffamer.</span>
             </label>
           </div>
         )}
 
         <div className="card p-5">
           <div className="flex items-center justify-between">
-            <label className="label">Descrição do vídeo</label>
-            <button onClick={() => setPrompt(IDEAS[mode])} className="text-xs text-brand-400 hover:underline">💡 Exemplo</button>
+            <label className="label">Description de la vidéo</label>
+            <button onClick={() => setPrompt(IDEAS[mode])} className="text-xs text-brand-400 hover:underline">💡 Exemple</button>
           </div>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={5} maxLength={1500} className="input resize-none"
-            placeholder="Descreva a cena, a ação, a luz, o ambiente…" />
+            placeholder="Décrivez la scène, l'action, la lumière, l'ambiance…" />
           <p className="mt-1 text-right text-xs text-slate-500">{prompt.length}/1500</p>
         </div>
       </div>
@@ -127,17 +127,17 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
       <aside className="space-y-4 lg:sticky lg:top-6 lg:self-start">
         <div className="card space-y-5 p-5">
           <div>
-            <label className="label">Formato</label>
+            <label className="label">Format</label>
             <div className="grid grid-cols-3 gap-2">
               {ASPECTS.map((a) => (
                 <button key={a} onClick={() => setAspect(a)} className={`rounded-xl border py-2 text-sm ${aspect === a ? "border-brand-500 bg-brand-500/10 text-white" : "border-ink-600 text-slate-400"}`}>
-                  {a}<div className="text-[10px] text-slate-500">{a === "9:16" ? "TikTok/Reels" : a === "16:9" ? "YouTube" : "Feed"}</div>
+                  {a}<div className="text-[10px] text-slate-500">{a === "9:16" ? "TikTok/Reels" : a === "16:9" ? "YouTube" : "Carré"}</div>
                 </button>
               ))}
             </div>
           </div>
           <div>
-            <label className="label">Duração</label>
+            <label className="label">Durée</label>
             <div className="grid grid-cols-2 gap-2">
               {DURATIONS.map((d) => (
                 <button key={d} disabled={d > maxDuration} onClick={() => setDuration(d)} className={`rounded-xl border py-2 text-sm disabled:opacity-40 ${duration === d ? "border-brand-500 bg-brand-500/10 text-white" : "border-ink-600 text-slate-400"}`}>
@@ -147,20 +147,20 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
             </div>
           </div>
           <div>
-            <label className="label">Estilo</label>
+            <label className="label">Style</label>
             <select value={style} onChange={(e) => setStyle(e.target.value)} className="input">
-              {STYLES.map((s) => <option key={s} value={s}>{s || "Automático"}</option>)}
+              {STYLES.map((s) => <option key={s} value={s}>{s || "Automatique"}</option>)}
             </select>
           </div>
           <div className="rounded-xl bg-ink-900 p-4 text-sm">
-            <div className="flex justify-between"><span className="text-slate-400">Custo</span><b className="text-white">{cost} créditos</b></div>
-            <div className="mt-1 flex justify-between"><span className="text-slate-400">Saldo</span><span className={credits < cost ? "text-red-300" : "text-slate-200"}>{credits} créditos</span></div>
+            <div className="flex justify-between"><span className="text-slate-400">Coût</span><b className="text-white">{cost} crédits</b></div>
+            <div className="mt-1 flex justify-between"><span className="text-slate-400">Solde</span><span className={credits < cost ? "text-red-300" : "text-slate-200"}>{credits} crédits</span></div>
           </div>
           {err && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
-          {!verified && <p className="text-xs text-amber-300">Confirme o seu email para gerar.</p>}
-          {credits < cost ? <a href="/app/billing" className="btn-primary w-full">Recarregar créditos</a> :
-            <button onClick={generate} disabled={!canSubmit} className="btn-primary w-full py-3">{busy ? "A enviar…" : `✨ Gerar o vídeo (${cost} cr.)`}</button>}
-          <p className="text-center text-xs text-slate-500">Se a geração falhar, os créditos são devolvidos.</p>
+          {!verified && <p className="text-xs text-amber-300">Confirmez votre email pour générer.</p>}
+          {credits < cost ? <a href="/app/billing" className="btn-primary w-full">Recharger des crédits</a> :
+            <button onClick={generate} disabled={!canSubmit} className="btn-primary w-full py-3">{busy ? "Envoi…" : `✨ Générer la vidéo (${cost} cr.)`}</button>}
+          <p className="text-center text-xs text-slate-500">Si la génération échoue, vos crédits sont remboursés.</p>
         </div>
       </aside>
     </div>

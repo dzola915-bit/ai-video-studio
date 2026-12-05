@@ -15,8 +15,8 @@ export const POST = route(async (req) => {
   const user = await prisma.user.findUnique({ where: { email: d.email } });
   // comparação mesmo sem utilizador → tempo de resposta constante (anti-enumeração)
   const ok = await verifyPassword(d.password, user?.passwordHash ?? (await (dummyHash ??= hashPassword("x"))));
-  if (!user || !ok) throw new HttpError(401, "Email ou palavra-passe incorretos");
-  if (user.status === "SUSPENDED") throw new HttpError(403, "Conta suspensa. Contacte o suporte.");
+  if (!user || !ok) throw new HttpError(401, "Email ou mot de passe incorrect");
+  if (user.status === "SUSPENDED") throw new HttpError(403, "Compte suspendu. Contactez le support.");
   await createSession(user);
   return NextResponse.json({ ok: true, role: user.role });
 });

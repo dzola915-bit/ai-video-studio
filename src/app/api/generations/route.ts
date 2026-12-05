@@ -13,8 +13,8 @@ import { processGeneration } from "@/lib/jobs";
 
 const schema = z.object({
   mode: z.enum(MODE_IDS as [string, ...string[]]),
-  prompt: z.string().trim().min(5, "Descreva o vídeo (mín. 5 caracteres)").max(1500),
-  duration: z.number().refine((d) => (DURATIONS as readonly number[]).includes(d), "Duração inválida"),
+  prompt: z.string().trim().min(5, "Décrivez la vidéo (5 caractères minimum)").max(1500),
+  duration: z.number().refine((d) => (DURATIONS as readonly number[]).includes(d), "Durée invalide"),
   aspect: z.enum(ASPECTS),
   assetId: z.string().optional(),
   presenter: z.enum(PRESENTER_OPTIONS as [string, ...string[]]).optional(),
@@ -29,28 +29,28 @@ export const POST = route(async (req) => {
   const mode = d.mode as keyof typeof MODES;
   const plan = PLANS[user.plan as PlanId] ?? PLANS.FREE;
 
-  if (!user.emailVerified) throw new HttpError(403, "Confirme o seu email antes de gerar vídeos (verifique a sua caixa de correio).");
-  if (d.duration > plan.maxDuration) throw new HttpError(403, `O seu plano permite vídeos até ${plan.maxDuration} s`);
+  if (!user.emailVerified) throw new HttpError(403, "Confirmez votre email avant de générer des vidéos (vérifiez votre boîte mail).");
+  if (d.duration > plan.maxDuration) throw new HttpError(403, "Votre plan permet des vidéos jusqu'à {max} s", { max: plan.maxDuration });
   if (mode === "HUMAN_AI_VIDEO" && !d.aiPersonConsent)
-    throw new HttpError(400, "Confirme as regras de utilização das pessoas geradas por IA");
+    throw new HttpError(400, "Acceptez les règles d'utilisation des personnes générées par IA");
   moderatePrompt(`${d.prompt} ${d.style ?? ""}`);
 
   let assetId: string | undefined;
   if (MODES[mode].needsImage) {
-    if (!d.assetId) throw new HttpError(400, "Este modo requer uma imagem");
+    if (!d.assetId) throw new HttpError(400, "Ce mode nécessite une image");
     const a = await prisma.asset.findUnique({ where: { id: d.assetId } });
-    if (!a || a.userId !== user.id) throw new HttpError(404, "Imagem não encontrada");
-    if (!a.consentConfirmed) throw new HttpError(403, "Imagem sem autorização de utilização");
+    if (!a || a.userId !== user.id) throw new HttpError(404, "Image introuvable");
+    if (!a.consentConfirmed) throw new HttpError(403, "Image sans autorisation d'utilisation");
     assetId = a.id;
   }
   if (candidateProviders({ mode, imageDataUri: assetId ? "x" : undefined }).length === 0)
-    throw new HttpError(503, "Serviço de geração temporariamente indisponível");
+    throw new HttpError(503, "Service de génération temporairement indisponible");
 
   const cost = creditCost(mode, d.duration);
-  if (user.credits < cost) throw new HttpError(402, `Créditos insuficientes: este vídeo custa ${cost} créditos, tem ${user.credits}.`);
+  if (user.credits < cost) throw new HttpError(402, "Crédits insuffisants : cette vidéo coûte {cost} crédits, vous en avez {credits}.", { cost, credits: user.credits });
 
   const running = await prisma.generation.count({ where: { userId: user.id, status: { in: ["QUEUED", "PROCESSING"] } } });
-  if (running >= plan.concurrent) throw new HttpError(429, `Máximo de ${plan.concurrent} gerações em simultâneo no seu plano`);
+  if (running >= plan.concurrent) throw new HttpError(429, "Maximum {n} générations simultanées avec votre plan", { n: plan.concurrent });
 
   const gen = await prisma.generation.create({
     data: {
