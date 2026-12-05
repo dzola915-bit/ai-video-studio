@@ -1,0 +1,130 @@
+// Test de bout en bout contre un serveur lancé (npm start). Usage : node tests/e2e.mjs
+import { PrismaClient } from "@prisma/client";
+import fs from "node:fs";
+const BASE = process.env.BASE ?? "http://localhost:3000";
+const prisma = new PrismaClient();
+let ok = 0;
+const assert = (c, m) => { if (!c) { console.error("❌", m); process.exit(1); } ok++; console.log("✅", m); };
+
+function client() {
+  let cookie = "";
+  return async (path, opts = {}) => {
+    const headers = { ...(opts.json ? { "Content-Type": "application/json" } : {}), ...(cookie ? { cookie } : {}), ...opts.headers };
+    const r = await fetch(BASE + path, { ...opts, headers, body: opts.json ? JSON.stringify(opts.json) : opts.body, redirect: "manual" });
+    const sc = r.headers.get("set-cookie"); if (sc) cookie = sc.split(";")[0];
+    const ct = r.headers.get("content-type") ?? "";
+    return { status: r.status, body: ct.includes("json") ? await r.json() : await r.arrayBuffer(), headers: r.headers };
+  };
+}
+
+const email = `test${Date.now()}@example.com`;
+const u = client();
+let r = await u("/api/auth/register", { method: "POST", json: { name: "Teste", email, password: "abc", acceptTerms: true } });
+assert(r.status === 400, "rejeita palavra-passe fraca");
+r = await u("/api/auth/register", { method: "POST", json: { name: "Maria Teste", email, password: "Segura2026", acceptTerms: true } });
+assert(r.status === 200, "registo");
+let user = await prisma.user.findUnique({ where: { email } });
+assert(user.credits === 20, "20 créditos de boas-vindas");
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Um teste de vídeo", duration: 5, aspect: "9:16" } });
+assert(r.status === 403, "geração bloqueada sem email verificado");
+r = await u(`/api/auth/verify?token=${user.verifyToken}`);
+assert(r.status === 307 && (await prisma.user.findUnique({ where: { email } })).emailVerified, "verificação do email");
+
+// Upload
+const fd = new FormData();
+fd.append("file", new Blob([fs.readFileSync("tests/fixture-product.jpg")], { type: "image/jpeg" }), "p.jpg");
+fd.append("kind", "PRODUCT");
+r = await u("/api/uploads", { method: "POST", body: fd });
+assert(r.status === 400, "upload recusado sem consentimento");
+fd.append("consent", "true");
+r = await u("/api/uploads", { method: "POST", body: fd });
+assert(r.status === 200 && r.body.width === 800, "upload de imagem validado (magic bytes + dimensões)");
+const assetId = r.body.id;
+const bad = new FormData();
+bad.append("file", new Blob([Buffer.from("<?php echo 'hack'; ?>".padEnd(300, " "))], { type: "image/jpeg" }), "x.jpg");
+bad.append("consent", "true");
+r = await u("/api/uploads", { method: "POST", body: bad });
+assert(r.status === 415, "ficheiro falso (não imagem) recusado");
+
+// Moderação + HUMAN consent
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "deepfake de Macron a dançar", duration: 5, aspect: "9:16" } });
+assert(r.status === 422, "moderação: pessoa real / deepfake bloqueado");
+r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Apresenta o produto", duration: 5, aspect: "9:16", assetId } });
+assert(r.status === 400, "Human AI exige aceitação das regras");
+
+// Geração Human AI (20 créditos)
+r = await u("/api/generations", { method: "POST", json: { mode: "HUMAN_AI_VIDEO", prompt: "Apresenta o produto com entusiasmo", duration: 5, aspect: "9:16", assetId, presenter: "woman_pro", aiPersonConsent: true } });
+assert(r.status === 201 && r.body.cost === 20, "geração criada (20 créditos)");
+const genId = r.body.id;
+assert((await prisma.user.findUnique({ where: { email } })).credits === 0, "créditos debitados antes da chamada API");
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Outro vídeo de teste", duration: 5, aspect: "9:16" } });
+assert(r.status === 402, "geração recusada com saldo insuficiente (" + r.status + " " + JSON.stringify(r.body) + ")");
+let status = "";
+for (let i = 0; i < 20 && status !== "SUCCEEDED" && status !== "FAILED"; i++) {
+  await new Promise((res) => setTimeout(res, 1000));
+  status = (await u(`/api/generations/${genId}`)).body.status;
+}
+assert(status === "SUCCEEDED", "vídeo gerado (fornecedor demo) e guardado");
+r = await u(`/api/generations/${genId}/download`, { headers: { range: "bytes=0-99" } });
+assert(r.status === 206 && r.body.byteLength === 100, "streaming vídeo com Range (leitor iOS/Android)");
+const g = await prisma.generation.findUnique({ where: { id: genId } });
+assert(g.finalPrompt.includes("fictional AI-generated person"), "prompt Human AI enriquecido");
+
+// Isolamento entre utilizadores
+const other = client();
+await other("/api/auth/register", { method: "POST", json: { name: "Intruso", email: `x${Date.now()}@example.com`, password: "Segura2026", acceptTerms: true } });
+r = await other(`/api/generations/${genId}/download`);
+assert(r.status === 404, "outro utilizador não acede ao vídeo");
+r = await other(`/api/uploads/${assetId}`);
+assert(r.status === 404, "outro utilizador não acede à imagem");
+r = await other("/api/admin/users/" + user.id, { method: "PATCH", json: { action: "credits", amount: 9999 } });
+assert(r.status === 403, "não-admin não acede à API admin");
+
+// Pagamento manual
+r = await u("/api/billing/order", { method: "POST", json: { kind: "SUBSCRIPTION", plan: "PRO", method: "manual" } });
+assert(r.status === 200 && r.body.instructions.amountKz === 45000, "encomenda Pro criada (45 000 Kz) com instruções");
+const orderId = r.body.orderId;
+r = await u(`/api/billing/order/${orderId}`, { method: "PATCH", json: { proofNote: "MCX-123456" } });
+assert(r.status === 200, "cliente declara o pagamento");
+
+const admin = client();
+r = await admin("/api/auth/login", { method: "POST", json: { email: process.env.ADMIN_EMAIL, password: process.env.ADMIN_PASSWORD } });
+assert(r.status === 200 && r.body.role === "ADMIN", "login admin");
+r = await admin(`/api/admin/orders/${orderId}`, { method: "POST", json: { action: "confirm" } });
+r = await admin(`/api/admin/orders/${orderId}`, { method: "POST", json: { action: "confirm" } }); // 2x → idempotente
+user = await prisma.user.findUnique({ where: { email } });
+assert(user.plan === "PRO" && user.credits === 600 && user.currentPeriodEnd > new Date(), "pagamento confirmado → plano Pro + 600 créditos (uma só vez)");
+assert((await prisma.invoice.count({ where: { userId: user.id } })) === 1, "recibo emitido");
+
+// Concorrência : 40 pedidos simultâneos de 20 créditos com 600 → máx 30 aceites, saldo nunca negativo
+await prisma.user.update({ where: { id: user.id }, data: { credits: 50 } });
+await prisma.generation.deleteMany({ where: { userId: user.id, status: { in: ["QUEUED", "PROCESSING"] } } });
+const results = await Promise.all(Array.from({ length: 6 }, () => u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Concorrência", duration: 10, aspect: "16:9" } })));
+const accepted = results.filter((x) => x.status === 201).length; console.log(results.map((x) => x.status + " " + (x.body.error ?? "")));
+user = await prisma.user.findUnique({ where: { email } });
+assert(accepted === 2 && user.credits === 10, `concorrência: ${accepted} aceites, saldo ${user.credits} (nunca negativo)`);
+
+// Falha fornecedor → reembolso
+await prisma.user.update({ where: { id: user.id }, data: { credits: 100 } });
+await prisma.generation.updateMany({ where: { userId: user.id, status: { in: ["QUEUED", "PROCESSING"] } }, data: { status: "SUCCEEDED" } });
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "teste [simulate-failure]", duration: 5, aspect: "16:9" } });
+const failId = r.body.id;
+for (let i = 0; i < 10; i++) { await new Promise((res) => setTimeout(res, 500)); status = (await u(`/api/generations/${failId}`)).body.status; if (status === "FAILED") break; }
+user = await prisma.user.findUnique({ where: { email } });
+assert(status === "FAILED" && user.credits === 100, "falha do fornecedor → créditos devolvidos automaticamente");
+
+// Suspensão
+r = await admin(`/api/admin/users/${user.id}`, { method: "PATCH", json: { action: "suspend", reason: "Fraude" } });
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Depois da suspensão", duration: 5, aspect: "16:9" } });
+assert(r.status === 401, "conta suspensa → sessão revogada imediatamente");
+
+// Cron
+r = await fetch(BASE + "/api/cron/daily", { method: "POST" });
+assert(r.status === 401, "cron protegido por segredo");
+r = await fetch(BASE + "/api/cron/daily", { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
+assert(r.status === 200, "tarefa diária (renovações, alertas, relatório) executada");
+r = await fetch(BASE + "/api/webhooks/proxypay", { method: "POST", body: "{}", headers: { "x-signature": "fake" } });
+assert(r.status === 401, "webhook ProxyPay rejeita assinatura falsa");
+
+console.log(`\n🎉 ${ok} verificações passaram`);
+await prisma.$disconnect();

@@ -1,0 +1,44 @@
+# Production sur un seul serveur (VPS) : base de données + application + worker + HTTPS automatique.
+# Lancer : docker compose up -d --build
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: avs
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?définir POSTGRES_PASSWORD dans .env}
+      POSTGRES_DB: avs
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U avs"], interval: 5s, retries: 10 }
+
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://avs:${POSTGRES_PASSWORD}@db:5432/avs?schema=public
+      STORAGE_DIR: /app/storage
+    volumes: [storage:/app/storage]
+    depends_on: { db: { condition: service_healthy } }
+    healthcheck: { test: ["CMD", "node", "-e", "fetch('http://localhost:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"], interval: 30s }
+
+  worker:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://avs:${POSTGRES_PASSWORD}@db:5432/avs?schema=public
+      STORAGE_DIR: /app/storage
+    volumes: [storage:/app/storage]
+    command: ["npx", "tsx", "scripts/worker.ts"]
+    depends_on: { app: { condition: service_started } }
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment: { DOMAIN: "${DOMAIN:?définir DOMAIN dans .env}" }
+    volumes: [./Caddyfile:/etc/caddy/Caddyfile:ro, caddy_data:/data]
+    depends_on: [app]
+
+volumes: { pgdata: {}, storage: {}, caddy_data: {} }

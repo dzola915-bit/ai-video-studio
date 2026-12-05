@@ -1,0 +1,177 @@
+// AI Video Studio Pro – modèle de données
+// Base de données : PostgreSQL (dev via docker compose, prod via docker compose / base managée).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                   String    @id @default(cuid())
+  email                String    @unique
+  passwordHash         String
+  name                 String?
+  phone                String?
+  locale               String    @default("pt-AO")
+  role                 String    @default("USER") // USER | ADMIN
+  status               String    @default("ACTIVE") // ACTIVE | SUSPENDED
+  suspendedReason      String?
+  emailVerified        DateTime?
+  verifyToken          String?   @unique
+  credits              Int       @default(0)
+  plan                 String    @default("FREE") // FREE | STARTER | PRO | BUSINESS
+  stripeCustomerId     String?   @unique
+  stripeSubscriptionId String?   @unique
+  subscriptionStatus   String? // active | past_due | canceled | ...
+  cancelAtPeriodEnd    Boolean   @default(false)
+  currentPeriodEnd     DateTime?
+  lowCreditsNotifiedAt DateTime?
+  termsAcceptedAt      DateTime?
+  marketingConsent     Boolean   @default(false)
+  sessionVersion       Int       @default(0)
+  createdAt            DateTime  @default(now())
+  updatedAt            DateTime  @updatedAt
+
+  assets       Asset[]
+  generations  Generation[]
+  transactions CreditTransaction[]
+  invoices     Invoice[]
+  orders       PaymentOrder[]
+
+  @@index([status])
+}
+
+model Asset {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind             String // PRODUCT | PERSON | IMAGE
+  storagePath      String
+  mimeType         String
+  sizeBytes        Int
+  width            Int?
+  height           Int?
+  sha256           String
+  consentConfirmed Boolean  @default(false) // droit d'utilisation / consentement de la personne
+  createdAt        DateTime @default(now())
+
+  generations Generation[]
+
+  @@index([userId])
+}
+
+model Generation {
+  id              String    @id @default(cuid())
+  userId          String
+  user            User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  mode            String // TEXT_TO_VIDEO | IMAGE_TO_VIDEO | PRODUCT_TO_VIDEO | HUMAN_AI_VIDEO | ADVERTISING_VIDEO | CINEMATIC_VIDEO
+  prompt          String
+  finalPrompt     String
+  params          String    @default("{}") // JSON : durée, format, avatar...
+  assetId         String?
+  asset           Asset?    @relation(fields: [assetId], references: [id], onDelete: SetNull)
+  provider        String?
+  providerJobId   String?
+  status          String    @default("QUEUED") // QUEUED | PROCESSING | SUCCEEDED | FAILED
+  creditsCost     Int
+  refunded        Boolean   @default(false)
+  providerCostUsd Float     @default(0)
+  videoPath       String?
+  remoteVideoUrl  String?
+  error           String?
+  attempts        Int       @default(0)
+  lockedUntil     DateTime?
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  completedAt     DateTime?
+  notifiedAt      DateTime?
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model CreditTransaction {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  amount       Int // positif = ajout, négatif = consommation
+  balanceAfter Int
+  reason       String // SIGNUP_BONUS | SUBSCRIPTION | RENEWAL | TOPUP | GENERATION | REFUND | ADMIN_ADJUST
+  reference    String?
+  createdAt    DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model Invoice {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  number          String   @unique // numéro interne de reçu (AVS-2026-000123)
+  provider        String // proxypay | manual | stripe
+  externalId      String?  @unique
+  amountCents     Int // montant en centimes (Kwanza : cêntimos)
+  currency        String
+  status          String
+  hostedUrl       String?
+  pdfUrl          String?
+  description     String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId])
+}
+
+// Commande de paiement locale (Multicaixa par référence / virement manuel / Stripe).
+// Les abonnements Multicaixa sont prépayés : une nouvelle référence est émise à chaque période.
+model PaymentOrder {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider    String // proxypay | manual | stripe
+  kind        String // SUBSCRIPTION | TOPUP
+  plan        String?
+  amountKz    Int
+  status      String    @default("PENDING") // PENDING | PAID | EXPIRED | CANCELED
+  entity      String? // "Entidade" Multicaixa
+  reference   String?   @unique // référence de paiement (9 chiffres)
+  externalId  String?   @unique // id de paiement côté prestataire
+  proofNote   String? // note du client (n° de transaction Multicaixa Express / virement)
+  expiresAt   DateTime
+  paidAt      DateTime?
+  confirmedBy String? // admin ayant validé (paiement manuel)
+  createdAt   DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model WebhookEvent {
+  id        String   @id // id d'événement Stripe → idempotence
+  type      String
+  createdAt DateTime @default(now())
+}
+
+model ErrorLog {
+  id        String   @id @default(cuid())
+  source    String // provider:replicate | stripe | job | api ...
+  message   String
+  context   String?
+  userId    String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model EmailLog {
+  id        String   @id @default(cuid())
+  to        String
+  template  String
+  subject   String
+  status    String // SENT | FAILED | LOGGED
+  error     String?
+  createdAt DateTime @default(now())
+}
