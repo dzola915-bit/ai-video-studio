@@ -73,7 +73,8 @@ export function BillingClient({ currentPlan, methods, cancelAtPeriodEnd, hasPeri
           const p = PLANS[id];
           const current = currentPlan === id;
           return (
-            <div key={id} className={`card p-6 ${p.highlight ? "border-brand-500/60" : ""}`}>
+            <div key={id} className={`card relative p-6 ${p.highlight ? "border-2 border-brand-500 bg-brand-500/[0.06]" : ""}`}>
+              {p.highlight && <span className="badge absolute -top-3 left-6 bg-gradient-to-r from-brand-600 to-accent-500 text-white">⭐ Le plus choisi</span>}
               <div className="flex items-center justify-between"><h3 className="font-semibold text-white">{p.name}</h3>{current && <span className="badge bg-emerald-500/20 text-emerald-300">Actuel</span>}</div>
               <p className="mt-2"><span className="text-2xl font-bold text-white">{fmtEur(p.priceEur)}</span><span className="text-sm text-slate-400"> / 30 jours</span></p>
               <ul className="mt-4 space-y-1.5 text-sm text-slate-300">{p.features.map((f) => <li key={f}>✓ {f}</li>)}</ul>

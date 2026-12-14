@@ -35,8 +35,19 @@ export default async function Home() {
           <a href="#modos" className="btn-ghost px-6 py-3 text-base">Voir les modes</a>
         </div>
         <p className="mt-3 text-xs text-slate-500">20 crédits offerts · sans carte bancaire</p>
-        <div className="card mx-auto mt-12 max-w-4xl overflow-hidden p-2">
-          <video src="/samples/demo.mp4" autoPlay muted loop playsInline className="aspect-video w-full rounded-xl object-cover" />
+        {/* Exemple Avant / Après : remplacer apres-lampe-lune.mp4 par une vraie vidéo IA avant le lancement */}
+        <div className="mx-auto mt-12 grid max-w-5xl items-center gap-4 md:grid-cols-[1fr_auto_1.6fr]">
+          <figure className="card overflow-hidden p-2">
+            <img src="/samples/avant-lampe-lune.jpg" alt="Photo d'une lampe lune prise par le vendeur" className="aspect-square w-full rounded-xl object-cover" />
+            <figcaption className="py-2 text-sm font-semibold text-slate-300">📷 Avant : votre photo</figcaption>
+          </figure>
+          <div className="text-3xl text-brand-400 md:text-4xl" aria-hidden>
+            <span className="hidden md:inline">→</span><span className="md:hidden">↓</span>
+          </div>
+          <figure className="card overflow-hidden border-brand-500/50 p-2 shadow-2xl shadow-brand-600/20">
+            <video src="/samples/apres-lampe-lune.mp4" poster="/samples/avant-lampe-lune.jpg" autoPlay muted loop playsInline className="aspect-video w-full rounded-xl object-cover" />
+            <figcaption className="py-2 text-sm font-semibold text-white">🎬 Après : votre vidéo prête à publier</figcaption>
+          </figure>
         </div>
       </section>
 

@@ -3,6 +3,9 @@
 export type PlanId = "FREE" | "STARTER" | "PRO" | "BUSINESS";
 
 export const CURRENCY = "EUR";
+/** Prix moyen d'une vidéo de 5 s (10 crédits) dans un plan. */
+export const pricePerVideo = (p: { priceEur: number; monthlyCredits: number }) => p.monthlyCredits ? (p.priceEur / p.monthlyCredits) * 10 : 0;
+
 export const fmtEur = (eur: number) => new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: eur % 1 ? 2 : 0 }).format(eur);
 
 export const PLANS: Record<PlanId, {
@@ -11,8 +14,8 @@ export const PLANS: Record<PlanId, {
 }> = {
   FREE: { name: "Essai", priceEur: 0, monthlyCredits: 0, maxDuration: 5, concurrent: 1,
     features: ["20 crédits offerts", "Vidéos de 5 s", "Tous les modes à tester"] },
-  STARTER: { name: "Starter", priceEur: 19, monthlyCredits: 200, maxDuration: 5, concurrent: 2,
-    features: ["200 crédits / mois", "Vidéos jusqu'à 5 s", "Tous les modes IA", "Téléchargement HD", "Usage commercial"] },
+  STARTER: { name: "Starter", priceEur: 19, monthlyCredits: 150, maxDuration: 5, concurrent: 2,
+    features: ["150 crédits / mois", "Vidéos jusqu'à 5 s", "Tous les modes IA", "Téléchargement HD", "Usage commercial"] },
   PRO: { name: "Pro", priceEur: 49, monthlyCredits: 600, maxDuration: 10, concurrent: 4, highlight: true,
     features: ["600 crédits / mois", "Vidéos jusqu'à 10 s", "Human AI & Cinematic", "File prioritaire", "Usage commercial"] },
   BUSINESS: { name: "Business", priceEur: 149, monthlyCredits: 2000, maxDuration: 10, concurrent: 8,
