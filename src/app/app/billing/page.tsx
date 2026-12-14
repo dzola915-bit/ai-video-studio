@@ -22,12 +22,12 @@ export default async function Billing({ searchParams }: { searchParams: { paid?:
         <div>
           <p className="text-sm text-slate-400">Plan actuel</p>
           <p className="text-2xl font-bold text-white">{plan.name}</p>
-          {user.currentPeriodEnd && <p className="text-sm text-slate-400">{user.cancelAtPeriodEnd ? "Actif jusqu'au" : "Prochain renouvellement"} : {user.currentPeriodEnd.toLocaleDateString("fr-FR")}</p>}
+          {user.currentPeriodEnd && <p className="text-sm text-slate-400">{user.cancelAtPeriodEnd ? "Actif jusqu'au" : "Prochain renouvellement"} : {user.currentPeriodEnd.toLocaleDateString("fr-FR")}{user.subscriptionStatus === "past_due" && <span className="ml-2 text-red-300">⚠️ Paiement en échec : mettez à jour votre carte</span>}</p>}
         </div>
         <div className="text-right"><p className="text-sm text-slate-400">Crédits</p><p className="text-3xl font-bold text-white">{user.credits}</p></div>
       </div>
 
-      <BillingClient currentPlan={user.plan as PlanId} methods={availableMethods()} cancelAtPeriodEnd={user.cancelAtPeriodEnd} hasPeriod={!!user.currentPeriodEnd} />
+      <BillingClient currentPlan={user.plan as PlanId} methods={availableMethods()} cancelAtPeriodEnd={user.cancelAtPeriodEnd} hasPeriod={!!user.currentPeriodEnd} stripeSub={!!user.stripeSubscriptionId} />
 
       {orders.length > 0 && (
         <section><h2 className="mb-3 text-lg font-semibold text-white">Commandes</h2>
@@ -49,7 +49,7 @@ export default async function Billing({ searchParams }: { searchParams: { paid?:
             {invoices.map((i) => (
               <div key={i.id} className="flex items-center justify-between p-4">
                 <div><p className="text-white">{i.number}</p><p className="text-xs text-slate-500">{i.description} · {i.createdAt.toLocaleDateString("fr-FR")}</p></div>
-                <div className="flex items-center gap-4"><b className="text-white">{fmtEur(i.amountCents / 100)}</b><Link href={`/app/billing/receipt/${i.id}`} className="text-accent-400 hover:underline">Voir / imprimer</Link></div>
+                <div className="flex items-center gap-4"><b className="text-white">{fmtEur(i.amountCents / 100)}</b>{i.hostedUrl ? <a href={i.pdfUrl ?? i.hostedUrl} target="_blank" rel="noopener" className="text-accent-400 hover:underline">Facture PDF</a> : <Link href={`/app/billing/receipt/${i.id}`} className="text-accent-400 hover:underline">Voir / imprimer</Link>}</div>
               </div>
             ))}
           </div>

@@ -1,6 +1,7 @@
 // Test de bout en bout contre un serveur lancé (npm start). Usage : node tests/e2e.mjs
 import { PrismaClient } from "@prisma/client";
 import fs from "node:fs";
+import Stripe from "stripe";
 const BASE = process.env.BASE ?? "http://localhost:3000";
 const prisma = new PrismaClient();
 let ok = 0;
@@ -82,6 +83,8 @@ assert(r.status === 403, "não-admin não acede à API admin");
 
 // Pagamento manual
 r = await u("/api/billing/order", { method: "POST", json: { kind: "SUBSCRIPTION", plan: "PRO", method: "manual" } });
+assert(r.status === 400, "commande refusée sans renonciation au droit de rétractation (L221-28)");
+r = await u("/api/billing/order", { method: "POST", json: { kind: "SUBSCRIPTION", plan: "PRO", method: "manual", waiver: true } });
 assert(r.status === 200 && r.body.instructions.amountEur === 49, "commande Pro créée (49 €) avec instructions de virement");
 const orderId = r.body.orderId;
 r = await u(`/api/billing/order/${orderId}`, { method: "PATCH", json: { proofNote: "VIR-123456" } });
@@ -125,6 +128,41 @@ r = await fetch(BASE + "/api/cron/daily", { method: "POST", headers: { authoriza
 assert(r.status === 200, "tarefa diária (renovações, alertas, relatório) executada");
 r = await fetch(BASE + "/api/webhooks/stripe", { method: "POST", body: "{}", headers: { "stripe-signature": "fake" } });
 assert(r.status === 400, "webhook Stripe rejette une signature falsifiée");
+
+// Abonnements Stripe automatiques (événements signés, sans réseau)
+if (process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_PRICE_PRO) {
+  const st = new Stripe(process.env.STRIPE_SECRET_KEY ?? "sk_test_dummy");
+  let n = 0;
+  const send = async (type, object) => {
+    const payload = JSON.stringify({ id: `evt_test_${Date.now()}_${n++}`, object: "event", type, data: { object } });
+    const sig = st.webhooks.generateTestHeaderString({ payload, secret: process.env.STRIPE_WEBHOOK_SECRET });
+    return (await fetch(BASE + "/api/webhooks/stripe", { method: "POST", body: payload, headers: { "stripe-signature": sig, "content-type": "application/json" } })).status;
+  };
+  const sub = await prisma.user.create({ data: { email: `stripe${Date.now()}@example.com`, passwordHash: "x", credits: 0, emailVerified: new Date() } });
+  const cus = `cus_${Date.now()}`, sid = `sub_${Date.now()}`, end = Math.floor(Date.now() / 1000) + 30 * 86400;
+  const subObj = (price, extra = {}) => ({ id: sid, object: "subscription", customer: cus, status: "active", cancel_at_period_end: false, current_period_end: end, metadata: { userId: sub.id }, items: { data: [{ price: { id: price } }] }, ...extra });
+  const inv = (id, price, reason) => ({ id: `${id}_${cus}`, object: "invoice", customer: cus, billing_reason: reason, amount_paid: 4900, amount_due: 4900, currency: "eur", status: "paid", number: `${id}_${cus}`, hosted_invoice_url: "https://invoice.stripe.com/x", invoice_pdf: "https://pay.stripe.com/x.pdf", subscription_details: { metadata: { userId: sub.id } }, lines: { data: [{ description: "Pro", price: { id: price } }] } });
+  const P = process.env.STRIPE_PRICE_PRO, B = process.env.STRIPE_PRICE_BUSINESS;
+  let s = await send("customer.subscription.created", subObj(P));
+  let x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(s === 200 && x.plan === "PRO" && x.stripeCustomerId === cus && x.stripeSubscriptionId === sid, "Stripe : abonnement Pro créé et lié au compte");
+  const evPaid = inv("in_1", P, "subscription_create");
+  await send("invoice.paid", evPaid); await send("invoice.paid", evPaid);
+  x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(x.credits === 600 && (await prisma.invoice.count({ where: { userId: sub.id } })) === 1, "Stripe : 1er paiement → 600 crédits + facture (sans doublon)");
+  await send("invoice.paid", inv("in_2", P, "subscription_cycle"));
+  x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(x.credits === 1200, "Stripe : renouvellement automatique mensuel → +600 crédits");
+  await send("customer.subscription.updated", subObj(B));
+  x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(x.plan === "BUSINESS" && x.credits === 2600, "Stripe : passage Pro → Business, différence de crédits ajoutée");
+  await send("invoice.payment_failed", { ...inv("in_3", B, "subscription_cycle"), status: "open", amount_paid: 0 });
+  x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(x.subscriptionStatus === "past_due", "Stripe : échec de paiement → statut impayé + email");
+  await send("customer.subscription.deleted", subObj(B, { status: "canceled" }));
+  x = await prisma.user.findUnique({ where: { id: sub.id } });
+  assert(x.plan === "FREE" && x.stripeSubscriptionId === null, "Stripe : résiliation → retour au plan Essai");
+}
 
 console.log(`\n🎉 ${ok} verificações passaram`);
 await prisma.$disconnect();

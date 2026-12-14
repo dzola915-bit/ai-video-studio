@@ -31,6 +31,7 @@ model User {
   currentPeriodEnd     DateTime?
   lowCreditsNotifiedAt DateTime?
   termsAcceptedAt      DateTime?
+  withdrawalWaiverAt   DateTime? // renonciation au droit de rétractation (contenu numérique, art. L221-28)
   marketingConsent     Boolean   @default(false)
   sessionVersion       Int       @default(0)
   createdAt            DateTime  @default(now())

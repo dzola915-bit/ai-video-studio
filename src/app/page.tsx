@@ -86,6 +86,8 @@ export default async function Home() {
         <div className="flex justify-center gap-6">
           <Link href="/legal/conditions" className="hover:text-slate-300">Conditions</Link>
           <Link href="/legal/confidentialite" className="hover:text-slate-300">Confidentialité</Link>
+          <Link href="/legal/cgv" className="hover:text-slate-300">CGV</Link>
+          <Link href="/legal/mentions" className="hover:text-slate-300">Mentions légales</Link>
         </div>
         <p className="mt-4">© {new Date().getFullYear()} AI Video Studio Pro · France</p>
       </footer>

@@ -1,9 +1,10 @@
 import { prisma } from "./db";
 import { candidateProviders, getProvider } from "./providers";
 import { ProviderError } from "./providers/types";
+import { MOCK_PREFIX } from "./providers/mock";
 import { refundGeneration } from "./credits";
 import { logError } from "./errors";
-import { readFile, saveFile } from "./storage";
+import { deleteFile, readFile, saveFile } from "./storage";
 import { sendEmail, templates } from "./email";
 import { LOW_CREDITS_THRESHOLD, type ModeId } from "./plans";
 import type { Generation } from "@prisma/client";
@@ -35,7 +36,7 @@ async function imageDataUri(g: Generation) {
 async function submit(g: Generation) {
   const params = JSON.parse(g.params) as { duration: number; aspect: string };
   const img = await imageDataUri(g);
-  const input = { mode: g.mode as ModeId, prompt: g.finalPrompt, duration: params.duration, aspect: params.aspect, imageDataUri: img };
+  const input = { mode: g.mode as ModeId, prompt: g.finalPrompt, userPrompt: g.prompt, duration: params.duration, aspect: params.aspect, imageDataUri: img };
   const tried: string[] = g.provider ? g.provider.split(">") : [];
   const candidates = candidateProviders(input).filter((p) => !tried.includes(p.id));
 
@@ -97,9 +98,18 @@ async function poll(g: Generation) {
 async function complete(g: Generation, url: string) {
   let videoPath: string | null = null;
   try {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`Téléchargement HTTP ${res.status}`);
-    const buf = Buffer.from(await res.arrayBuffer());
+    let buf: Buffer;
+    if (url.startsWith(MOCK_PREFIX)) {
+      // Simulation : la vidéo est déjà dans le stockage (chemin contrôlé, jamais fourni par l'utilisateur)
+      const rel = url.slice(MOCK_PREFIX.length);
+      if (!/^mock\/mock_\d+_[a-z0-9]+\.mp4$/.test(rel)) throw new Error("Chemin de simulation invalide");
+      buf = await readFile(rel);
+      await deleteFile(rel);
+    } else {
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Téléchargement HTTP ${res.status}`);
+      buf = Buffer.from(await res.arrayBuffer());
+    }
     if (buf.length > 500 * 1024 * 1024) throw new Error("Vidéo trop volumineuse");
     videoPath = await saveFile(`videos/${g.userId}/${g.id}.mp4`, buf);
   } catch (e) {

@@ -24,7 +24,7 @@ export function orderLabel(o: Pick<PaymentOrder, "kind" | "plan">) {
   return o.kind === "TOPUP" ? `Recharge ${TOPUP.credits} crédits` : `Plan ${PLANS[o.plan as PlanId]?.name ?? o.plan} (30 jours)`;
 }
 
-/** Código curto que o cliente coloca no descritivo da transferência para identificação. */
+/** Code court que le client indique dans le libellé du virement. */
 const orderCode = () => "AVS" + crypto.randomInt(100000, 999999);
 
 export function instructions(o: PaymentOrder): PaymentInstructions {
@@ -39,7 +39,7 @@ export function instructions(o: PaymentOrder): PaymentInstructions {
   return { amountEur: o.amountEur, label: orderLabel(o), orderCode: o.reference ?? o.id, lines };
 }
 
-/** Cria (ou reutiliza) uma encomenda pendente. */
+/** Crée (ou réutilise) une commande en attente. */
 export async function createOrder(user: User, kind: "SUBSCRIPTION" | "TOPUP", method: PaymentMethod, plan?: PlanId, opts: { renewal?: boolean } = {}) {
   if (!availableMethods().includes(method)) throw new HttpError(400, "Moyen de paiement indisponible");
   if (kind === "SUBSCRIPTION" && (!plan || plan === "FREE" || !PLANS[plan])) throw new HttpError(400, "Plan invalide");
@@ -69,11 +69,14 @@ export async function createOrder(user: User, kind: "SUBSCRIPTION" | "TOPUP", me
   return order;
 }
 
-/** Sessão Stripe Checkout (pagamento único) para clientes internacionais com cartão. */
+/** Paiement unique par carte (recharge de crédits). */
 export async function stripeCheckoutUrl(order: PaymentOrder, user: User) {
+  const { ensureCustomer } = await import("./stripe-billing");
   const session = await stripe().checkout.sessions.create({
     mode: "payment",
-    customer_email: user.email,
+    customer: await ensureCustomer(user),
+    invoice_creation: { enabled: true },
+    locale: "fr",
     client_reference_id: user.id,
     metadata: { orderId: order.id },
     line_items: [{ quantity: 1, price_data: { currency: "eur", unit_amount: Math.round(order.amountEur * 100), product_data: { name: orderLabel(order) } } }],
@@ -89,7 +92,7 @@ async function nextInvoiceNumber() {
   return `AVS-${year}-${String(count + 1).padStart(6, "0")}`;
 }
 
-/** Confirma uma encomenda (idempotente) e ativa plano/créditos. */
+/** Confirme une commande (idempotent) et active plan / crédits. */
 export async function markOrderPaid(orderId: string, info: { externalId?: string; confirmedBy?: string; amountEur?: number }) {
   const order = await prisma.paymentOrder.findUnique({ where: { id: orderId }, include: { user: true } });
   if (!order) throw new HttpError(404, "Commande introuvable");
@@ -101,7 +104,7 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
     where: { id: orderId, status: { in: ["PENDING", "EXPIRED"] } },
     data: { status: "PAID", paidAt: new Date(), externalId: info.externalId, confirmedBy: info.confirmedBy },
   });
-  if (claimed.count !== 1) return; // já processada
+  if (claimed.count !== 1) return; // déjà traitée
 
   const u = order.user;
   let balance: number;
@@ -109,7 +112,7 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
     balance = await addCredits(u.id, TOPUP.credits, "TOPUP", order.id);
   } else {
     const plan = order.plan as PlanId;
-    // Prolonga a partir do fim do período atual se for o mesmo plano, senão começa hoje
+    // Prolonge depuis la fin de la période en cours si même plan, sinon démarre aujourd'hui
     const start = u.plan === plan && u.currentPeriodEnd && u.currentPeriodEnd > new Date() ? u.currentPeriodEnd : new Date();
     await prisma.user.update({
       where: { id: u.id },
@@ -132,21 +135,21 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
 }
 
 
-/** Tarefa diária: lembretes de renovação, expirações, recuperação de pagamentos. */
+/** Tâche quotidienne (abonnements par virement) : rappels, expirations. Stripe gère les siens. */
 export async function runBillingMaintenance() {
   const now = new Date();
   const stats = { remindersSent: 0, expiredPlans: 0, expiredOrders: 0, recoveredPayments: 0 };
 
-  // 1) Encomendas pendentes expiradas
+  // 1) Commandes en attente expirées
   const exp = await prisma.paymentOrder.findMany({ where: { status: "PENDING", expiresAt: { lt: now } } });
   for (const o of exp) {
     await prisma.paymentOrder.update({ where: { id: o.id }, data: { status: "EXPIRED" } });
     stats.expiredOrders++;
   }
 
-  // 2) Lembretes 5 dias antes do fim (subscrições pré-pagas)
+  // 2) Rappel 5 jours avant la fin (abonnements prépayés par virement)
   const soon = await prisma.user.findMany({
-    where: { plan: { not: "FREE" }, cancelAtPeriodEnd: false, status: "ACTIVE", currentPeriodEnd: { gt: now, lt: new Date(now.getTime() + 5 * DAY) } },
+    where: { plan: { not: "FREE" }, stripeSubscriptionId: null, cancelAtPeriodEnd: false, status: "ACTIVE", currentPeriodEnd: { gt: now, lt: new Date(now.getTime() + 5 * DAY) } },
   });
   for (const u of soon) {
     const pending = await prisma.paymentOrder.findFirst({ where: { userId: u.id, kind: "SUBSCRIPTION", status: "PENDING" } });
@@ -161,8 +164,8 @@ export async function runBillingMaintenance() {
     }
   }
 
-  // 3) Fim do período (+2 dias de tolerância) → regresso ao plano grátis (créditos restantes mantidos)
-  const ended = await prisma.user.findMany({ where: { plan: { not: "FREE" }, currentPeriodEnd: { lt: new Date(now.getTime() - 2 * DAY) } } });
+  // 3) Fin de période (+2 jours de tolérance) → plan gratuit (crédits restants conservés)
+  const ended = await prisma.user.findMany({ where: { plan: { not: "FREE" }, stripeSubscriptionId: null, currentPeriodEnd: { lt: new Date(now.getTime() - 2 * DAY) } } });
   for (const u of ended) {
     await prisma.user.update({ where: { id: u.id }, data: { plan: "FREE", subscriptionStatus: "expired", cancelAtPeriodEnd: false } });
     await sendEmail(u.email, "subscriptionExpired", templates.subscriptionExpired());

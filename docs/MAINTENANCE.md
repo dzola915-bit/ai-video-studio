@@ -42,3 +42,10 @@ augmenter le coût en crédits des modes chers (`src/lib/plans.ts`) ou placer un
 - Ne jamais commiter `.env`. Faire tourner les clés (API, `AUTH_SECRET`) en cas de doute — changer
   `AUTH_SECRET` déconnecte tout le monde.
 - Mettre à jour régulièrement : `npm outdated`, puis tester (`node tests/e2e.mjs`) avant de déployer.
+
+## Abonnements Stripe
+- Les renouvellements, relances de carte et factures sont gérés par Stripe : rien à faire chaque mois.
+- Impayé : le client reçoit un email, son statut passe « impayé » ; Stripe relance la carte automatiquement
+  puis résilie si l'échec persiste (plan → Essai).
+- Remboursement : depuis le tableau de bord Stripe (Paiements → Rembourser), puis retirer les crédits dans l'admin.
+- Les virements arrivent sur votre IBAN (Revolut) sous 2–7 jours ouvrés.

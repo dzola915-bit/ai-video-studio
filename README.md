@@ -13,8 +13,9 @@ Plateforme SaaS complète, en français : abonnements en euros et génération d
 | Modes IA | Text, Image, Product, Human AI (présentateur fictif tient votre produit), Advertising, Cinematic |
 | Moteur | Multi-fournisseurs (fal.ai, Replicate, Runway) + bascule automatique, file d'attente, verrous, reprises, délai max, rapatriement des vidéos |
 | Crédits | Débit **atomique** avant tout appel payant, remboursement automatique en cas d'échec, journal complet |
-| Paiements | Carte bancaire (Stripe Checkout), virement (validation admin en 1 clic) |
-| Abonnements | Starter / Pro / Business prépayés 30 jours, rappels de renouvellement, expiration, annulation, recharges, reçus |
+| Paiements | Carte bancaire (Stripe), virement sur votre IBAN (Revolut accepté, validation admin en 1 clic) |
+| Abonnements | Starter / Pro / Business **à prélèvement automatique** (Stripe), espace client (changer de plan, carte, factures, résilier), relances d'impayés ; ou prépayé 30 jours par virement |
+| Légal France | Mentions légales, CGV, renonciation au droit de rétractation (L221-28), « TVA non applicable, art. 293 B du CGI », médiateur, RGPD/CNIL |
 | Admin | Revenus, MRR, coûts API & marge, utilisateurs, crédits, suspension, paiements à valider, générations, remboursements, erreurs |
 | Automatisation | Emails : confirmation, vidéo prête, échec, crédits faibles, paiement, renouvellement, expiration, rapport quotidien admin |
 | Sécurité | Clés API côté serveur, sessions JWT httpOnly révocables, bcrypt, limitation de débit, contrôle d'origine (CSRF), vérification binaire des images, modération, consentement, en-têtes de sécurité |
@@ -30,7 +31,7 @@ npm run dev                         # http://localhost:3000
 npm run worker                      # dans un 2e terminal
 ```
 
-Avec `ENABLE_MOCK_PROVIDER=true`, tout fonctionne **sans clé API** (vidéo de démonstration).
+Avec `ENABLE_MOCK_PROVIDER=true`, tout fonctionne **sans clé API** : la photo envoyée est animée (zoom lent + légende « SIMULATION », via ffmpeg). Ce n'est pas de l'IA. Voir `docs/simulation-A-a-Z.mp4`.
 
 ## Documentation
 
@@ -42,5 +43,5 @@ Avec `ENABLE_MOCK_PROVIDER=true`, tout fonctionne **sans clé API** (vidéo de d
 
 ```bash
 npm run build && npm start   # serveur
-node tests/e2e.mjs           # 30 vérifications de bout en bout
+node tests/e2e.mjs           # 37 vérifications de bout en bout (Stripe : définir STRIPE_WEBHOOK_SECRET et STRIPE_PRICE_* factices)
 ```

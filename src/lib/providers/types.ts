@@ -3,6 +3,7 @@ import type { ModeId } from "../plans";
 export type ProviderInput = {
   mode: ModeId;
   prompt: string;
+  userPrompt?: string; // texte saisi par le client (affiché en légende par la simulation)
   duration: number; // secondes
   aspect: string; // 16:9 | 9:16 | 1:1
   imageDataUri?: string; // image de référence (data:image/...;base64) – jamais d'URL publique

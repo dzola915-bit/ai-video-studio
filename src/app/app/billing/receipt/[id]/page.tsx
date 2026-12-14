@@ -3,6 +3,7 @@ import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { fmtEur } from "@/lib/plans";
 import { PrintButton } from "@/components/PrintButton";
+import { legal, vatMention } from "@/lib/legal";
 
 export default async function Receipt({ params }: { params: { id: string } }) {
   const user = (await getCurrentUser())!;
@@ -13,7 +14,7 @@ export default async function Receipt({ params }: { params: { id: string } }) {
     <div className="mx-auto max-w-2xl">
       <div className="rounded-2xl bg-white p-10 text-slate-800 print:p-0">
         <div className="flex justify-between">
-          <div><p className="text-xl font-bold">{process.env.BRAND_NAME ?? "AI Video Studio Pro"}</p><p className="text-sm text-slate-500">{process.env.COMPANY_DETAILS ?? "France"}</p></div>
+          <div><p className="text-xl font-bold">{legal.brand}</p><p className="text-sm text-slate-500">{legal.name} · {legal.status}<br />SIRET {legal.siret}<br />{legal.address}</p></div>
           <div className="text-right"><p className="text-sm text-slate-500">Reçu</p><p className="font-mono font-bold">{inv.number}</p><p className="text-sm">{inv.createdAt.toLocaleDateString("fr-FR")}</p></div>
         </div>
         <div className="mt-8 text-sm"><p className="text-slate-500">Client</p><p className="font-medium">{owner?.name}</p><p>{owner?.email}</p></div>
@@ -21,7 +22,7 @@ export default async function Receipt({ params }: { params: { id: string } }) {
           <tr className="border-b"><td className="py-3">{inv.description}</td><td className="py-3 text-right font-medium">{fmtEur(inv.amountCents / 100)}</td></tr>
           <tr><td className="py-3 font-bold">Total payé</td><td className="py-3 text-right text-lg font-bold">{fmtEur(inv.amountCents / 100)}</td></tr>
         </tbody></table>
-        <p className="mt-8 text-xs text-slate-500">Paiement par {inv.provider === "stripe" ? "carte bancaire" : "virement"}. Reçu de paiement.</p>
+        <p className="mt-8 text-xs text-slate-500">Paiement par {inv.provider === "stripe" ? "carte bancaire" : "virement"}. Reçu de paiement. {vatMention()}.</p>
       </div>
       <PrintButton />
     </div>
