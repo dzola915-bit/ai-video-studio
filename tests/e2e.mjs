@@ -99,6 +99,23 @@ user = await prisma.user.findUnique({ where: { email } });
 assert(user.plan === "PRO" && user.credits === 600 && user.currentPeriodEnd > new Date(), "pagamento confirmado → plano Pro + 600 créditos (uma só vez)");
 assert((await prisma.invoice.count({ where: { userId: user.id } })) === 1, "recibo emitido");
 
+// Variantes A/B : 3 vidéos en un clic, crédits débités pour chacune
+const before = (await prisma.user.findUnique({ where: { email } })).credits;
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Lampe lune posée sur une table de nuit", duration: 5, aspect: "9:16", variants: 3 } });
+const after = (await prisma.user.findUnique({ where: { email } })).credits;
+assert(r.status === 201 && r.body.ids.length === 3 && before - after === 30, "3 variantes créées en un clic (3 × 10 crédits)");
+r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Trop de variantes", duration: 5, aspect: "9:16", variants: 4 } });
+assert(r.status === 400, "maximum 3 variantes");
+
+// Import par lien : protections de sécurité (aucun accès au réseau interne)
+for (const bad of ["http://exemple.fr/produit", "https://127.0.0.1/admin", "https://localhost/", "https://[::1]/", "https://exemple.fr:8080/x"]) {
+  r = await u("/api/uploads/from-url", { method: "POST", json: { url: bad, consent: true } });
+  if (r.status !== 400) { console.error(bad, r.status, r.body); }
+  assert(r.status === 400, `lien refusé : ${bad}`);
+}
+r = await u("/api/uploads/from-url", { method: "POST", json: { url: "https://exemple.fr/produit" } });
+assert(r.status === 400, "import par lien refusé sans confirmation des droits");
+
 // Concorrência : 40 pedidos simultâneos de 20 créditos com 600 → máx 30 aceites, saldo nunca negativo
 await prisma.user.update({ where: { id: user.id }, data: { credits: 50 } });
 await prisma.generation.deleteMany({ where: { userId: user.id, status: { in: ["QUEUED", "PROCESSING"] } } });

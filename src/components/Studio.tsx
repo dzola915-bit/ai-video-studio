@@ -18,6 +18,10 @@ const TEMPLATES: { icon: string; label: string; mode: ModeId; style: string; pro
   { icon: "🍰", label: "Food", mode: "PRODUCT_TO_VIDEO", style: "Coloré et joyeux", prompt: "Plat appétissant sur une table en bois, vapeur légère, gros plan gourmand, lumière naturelle" },
   { icon: "📱", label: "Tech & gadgets", mode: "PRODUCT_TO_VIDEO", style: "Néon nocturne", prompt: "Gadget high-tech sur une surface noire brillante, reflets néon bleus et violets, rotation lente" },
   { icon: "📣", label: "Promo -30 %", mode: "ADVERTISING_VIDEO", style: "Coloré et joyeux", prompt: "Publicité dynamique pour une promotion de -30 % ce week-end, rythme rapide, ambiance festive" },
+  { icon: "📦", label: "Unboxing", mode: "PRODUCT_TO_VIDEO", style: "", prompt: "Des mains ouvrent un joli colis et découvrent le produit, emballage soigné, lumière naturelle, plan rapproché" },
+  { icon: "🎁", label: "Idée cadeau", mode: "PRODUCT_TO_VIDEO", style: "Luxe et élégant", prompt: "Le produit présenté comme le cadeau idéal, papier cadeau, rubans, lumières de fête douces en arrière-plan" },
+  { icon: "✨", label: "Nouveauté", mode: "ADVERTISING_VIDEO", style: "Minimaliste", prompt: "Révélation d'un nouveau produit : apparition progressive, lumière qui balaie le produit, effet premium" },
+  { icon: "🖐️", label: "Fait main", mode: "PRODUCT_TO_VIDEO", style: "", prompt: "Produit artisanal fait main posé dans un atelier chaleureux, outils en arrière-plan, gros plans sur les finitions" },
   { icon: "🧑‍💼", label: "Présentateur", mode: "HUMAN_AI_VIDEO", style: "", prompt: "Présente ce produit avec enthousiasme et explique pourquoi il est parfait au quotidien" },
 ];
 
@@ -30,7 +34,7 @@ const IDEAS: Record<ModeId, string> = {
   CINEMATIC_VIDEO: "Une voiture de collection traverse une route de Provence au lever du soleil",
 };
 
-export function Studio({ credits, maxDuration, verified, initialMode }: { credits: number; maxDuration: number; verified: boolean; initialMode: ModeId }) {
+export function Studio({ credits, maxDuration, maxVariants, verified, initialMode }: { credits: number; maxDuration: number; maxVariants: number; verified: boolean; initialMode: ModeId }) {
   const router = useRouter();
   const [mode, setMode] = useState<ModeId>(initialMode);
   const [prompt, setPrompt] = useState("");
@@ -44,9 +48,12 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
   const [uploading, setUploading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
+  const [variants, setVariants] = useState(1);
+  const [link, setLink] = useState("");
 
   const m = MODES[mode];
-  const cost = useMemo(() => creditCost(mode, duration), [mode, duration]);
+  const unit = useMemo(() => creditCost(mode, duration), [mode, duration]);
+  const cost = unit * variants;
   const canSubmit = verified && prompt.trim().length >= 5 && credits >= cost && (!m.needsImage || asset) && (mode !== "HUMAN_AI_VIDEO" || aiConsent) && !busy;
 
   async function upload(file: File) {
@@ -63,12 +70,24 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
     finally { setUploading(false); }
   }
 
+  async function importLink() {
+    setErr("");
+    if (!rightsOk) return setErr("Confirmez d'abord que vous avez les droits sur ce produit et ses photos.");
+    setUploading(true);
+    try {
+      const r = await api("/api/uploads/from-url", { method: "POST", json: { url: link, consent: true } });
+      setAsset({ id: r.id, url: r.url });
+      if (!prompt.trim() && r.title) setPrompt(`${r.title}. Présentation attrayante du produit, lumière soignée, mouvement de caméra lent`.slice(0, 1500));
+    } catch (e) { setErr((e as Error).message); }
+    setUploading(false);
+  }
+
   async function generate() {
     setErr(""); setBusy(true);
     try {
       await api("/api/generations", { method: "POST", json: {
         mode, prompt, duration, aspect, assetId: m.needsImage ? asset?.id : undefined,
-        presenter: mode === "HUMAN_AI_VIDEO" ? presenter : undefined, style: style || undefined, aiPersonConsent: aiConsent } });
+        presenter: mode === "HUMAN_AI_VIDEO" ? presenter : undefined, style: style || undefined, aiPersonConsent: aiConsent, variants } });
       router.push("/app/history");
       router.refresh();
     } catch (e) { setErr((e as Error).message); setBusy(false); }
@@ -119,6 +138,15 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
                 <input type="file" accept="image/jpeg,image/png,image/webp" className="hidden" disabled={!rightsOk || uploading}
                   onChange={(e) => e.target.files?.[0] && upload(e.target.files[0])} />
               </label>
+            )}
+            {!asset && mode !== "IMAGE_TO_VIDEO" && (
+              <div className="mt-3">
+                <p className="mb-1.5 text-center text-xs text-slate-500">— ou collez le lien de votre annonce (Etsy, Shopify, boutique…) —</p>
+                <div className="flex gap-2">
+                  <input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://…" className="input flex-1" />
+                  <button onClick={importLink} disabled={!rightsOk || uploading || link.length < 10} className="btn-ghost">{uploading ? "…" : "Importer"}</button>
+                </div>
+              </div>
             )}
           </div>
         )}
@@ -172,6 +200,17 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
             </div>
           </div>
           <div>
+            <label className="label">Variantes à comparer</label>
+            <div className="grid grid-cols-3 gap-2">
+              {[1, 2, 3].map((v) => (
+                <button key={v} disabled={v > maxVariants} onClick={() => setVariants(v)} className={`rounded-xl border py-2 text-sm disabled:opacity-40 ${variants === v ? "border-brand-500 bg-brand-500/10 text-white" : "border-ink-600 text-slate-400"}`}>
+                  {v} {v > maxVariants && "🔒"}
+                </button>
+              ))}
+            </div>
+            <p className="mt-1 text-[11px] text-slate-500">Plusieurs versions (angles différents) pour garder la meilleure.</p>
+          </div>
+          <div>
             <label className="label">Style</label>
             <select value={style} onChange={(e) => setStyle(e.target.value)} className="input">
               {STYLES.map((s) => <option key={s} value={s}>{s || "Automatique"}</option>)}
@@ -184,7 +223,7 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
           {err && <p className="rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-300">{err}</p>}
           {!verified && <p className="text-xs text-amber-300">Confirmez votre email pour générer.</p>}
           {credits < cost ? <a href="/app/billing" className="btn-primary w-full">Recharger des crédits</a> :
-            <button onClick={generate} disabled={!canSubmit} className="btn-primary w-full py-3">{busy ? "Envoi…" : `✨ Générer la vidéo (${cost} cr.)`}</button>}
+            <button onClick={generate} disabled={!canSubmit} className="btn-primary w-full py-3">{busy ? "Envoi…" : variants > 1 ? `✨ Générer ${variants} vidéos (${cost} cr.)` : `✨ Générer la vidéo (${cost} cr.)`}</button>}
           <p className="text-center text-xs text-slate-500">Si la génération échoue, vos crédits sont remboursés.</p>
         </div>
       </aside>

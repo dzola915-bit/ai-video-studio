@@ -20,7 +20,11 @@ const schema = z.object({
   presenter: z.enum(PRESENTER_OPTIONS as [string, ...string[]]).optional(),
   style: z.string().trim().max(120).optional(),
   aiPersonConsent: z.boolean().optional(),
+  variants: z.number().int().min(1).max(3).optional(),
 });
+
+// Variantes à tester (A/B) : même produit, angles de caméra différents
+const VARIANT_ANGLES = ["", "Gros plans sur les détails, rythme rapide et dynamique", "Plan large, mouvement de caméra fluide, ambiance lifestyle"];
 
 export const POST = route(async (req) => {
   const user = await requireUser();
@@ -46,28 +50,37 @@ export const POST = route(async (req) => {
   if (candidateProviders({ mode, imageDataUri: assetId ? "x" : undefined }).length === 0)
     throw new HttpError(503, "Service de génération temporairement indisponible");
 
+  const n = d.variants ?? 1;
   const cost = creditCost(mode, d.duration);
-  if (user.credits < cost) throw new HttpError(402, "Crédits insuffisants : cette vidéo coûte {cost} crédits, vous en avez {credits}.", { cost, credits: user.credits });
+  const total = cost * n;
+  if (user.credits < total) throw new HttpError(402, "Crédits insuffisants : cette vidéo coûte {cost} crédits, vous en avez {credits}.", { cost: total, credits: user.credits });
 
   const running = await prisma.generation.count({ where: { userId: user.id, status: { in: ["QUEUED", "PROCESSING"] } } });
-  if (running >= plan.concurrent) throw new HttpError(429, "Maximum {n} générations simultanées avec votre plan", { n: plan.concurrent });
+  if (running + n > plan.concurrent) throw new HttpError(429, "Maximum {n} générations simultanées avec votre plan", { n: plan.concurrent });
 
-  const gen = await prisma.generation.create({
-    data: {
-      userId: user.id, mode, prompt: d.prompt, assetId, creditsCost: cost, status: "QUEUED",
-      finalPrompt: buildPrompt(mode, { prompt: d.prompt, presenter: d.presenter, style: d.style, aspect: d.aspect }),
-      params: JSON.stringify({ duration: d.duration, aspect: d.aspect, presenter: d.presenter, style: d.style }),
-    },
-  });
-  // Débito ATÓMICO antes de qualquer chamada à API paga
-  try {
-    await debitCredits(user.id, cost, gen.id);
-  } catch (e) {
-    await prisma.generation.delete({ where: { id: gen.id } });
-    throw e;
+  const ids: string[] = [];
+  for (let i = 0; i < n; i++) {
+    const style = [d.style, VARIANT_ANGLES[i]].filter(Boolean).join(". ") || undefined;
+
+    const gen = await prisma.generation.create({
+      data: {
+        userId: user.id, mode, prompt: d.prompt, assetId, creditsCost: cost, status: "QUEUED",
+        finalPrompt: buildPrompt(mode, { prompt: d.prompt, presenter: d.presenter, style, aspect: d.aspect }),
+        params: JSON.stringify({ duration: d.duration, aspect: d.aspect, presenter: d.presenter, style, variant: n > 1 ? i + 1 : undefined }),
+      },
+    });
+    // Débit ATOMIQUE avant tout appel à une API payante
+    try {
+      await debitCredits(user.id, cost, gen.id);
+    } catch (e) {
+      await prisma.generation.delete({ where: { id: gen.id } });
+      if (ids.length) break; // les variantes déjà payées continuent
+      throw e;
+    }
+    ids.push(gen.id);
+    processGeneration(gen.id).catch(() => {}); // envoi immédiat (le worker prend le relais en cas d'échec)
   }
-  processGeneration(gen.id).catch(() => {}); // envio imediato (o worker assume se falhar)
-  return NextResponse.json({ id: gen.id, cost }, { status: 201 });
+  return NextResponse.json({ id: ids[0], ids, cost: cost * ids.length }, { status: 201 });
 });
 
 export const GET = route(async (req) => {

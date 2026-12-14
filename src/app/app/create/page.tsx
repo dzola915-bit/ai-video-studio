@@ -10,7 +10,7 @@ export default async function Create({ searchParams }: { searchParams: { mode?: 
     <div className="mx-auto max-w-6xl">
       {!user.emailVerified && <VerifyBanner />}
       <h1 className="mb-6 text-2xl font-bold text-white">Studio de création</h1>
-      <Studio credits={user.credits} maxDuration={PLANS[user.plan as PlanId].maxDuration} verified={!!user.emailVerified && user.status === "ACTIVE"} initialMode={mode} />
+      <Studio credits={user.credits} maxDuration={PLANS[user.plan as PlanId].maxDuration} maxVariants={Math.min(3, PLANS[user.plan as PlanId].concurrent)} verified={!!user.emailVerified && user.status === "ACTIVE"} initialMode={mode} />
     </div>
   );
 }
