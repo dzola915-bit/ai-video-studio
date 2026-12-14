@@ -49,3 +49,10 @@ augmenter le coût en crédits des modes chers (`src/lib/plans.ts`) ou placer un
   puis résilie si l'échec persiste (plan → Essai).
 - Remboursement : depuis le tableau de bord Stripe (Paiements → Rembourser), puis retirer les crédits dans l'admin.
 - Les virements arrivent sur votre IBAN (Revolut) sous 2–7 jours ouvrés.
+
+## Croissance (automatique)
+- **Filigrane** : les vidéos du plan Essai portent « Essai gratuit » ; les abonnés n'en ont pas (nécessite ffmpeg, inclus dans l'image Docker).
+- **Parrainage** : chaque client a son lien dans *Profil*. Au premier abonnement payé du filleul : +50 crédits pour les deux.
+- **Emails d'accompagnement** (tâche quotidienne) : J+1 sans vidéo → aide ; J+4 toujours en essai → offre
+  `WELCOME_PROMO_CODE` (−30 % le 1er mois), envoyée **uniquement** aux personnes ayant accepté les offres (RGPD).
+- Le rapport quotidien admin indique le nombre de ces emails envoyés.

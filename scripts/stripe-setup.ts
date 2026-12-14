@@ -51,6 +51,16 @@ async function main() {
   env.STRIPE_PORTAL_CONFIG = portal.id;
   console.log("✅ Espace client configuré");
 
+  // Code de bienvenue : −30 % sur le premier mois (envoyé aux comptes d'essai ayant accepté les offres)
+  const CODE = "BIENVENUE30";
+  const existingCode = await stripe.promotionCodes.list({ code: CODE, limit: 1 });
+  if (!existingCode.data.length) {
+    const coupon = await stripe.coupons.create({ percent_off: 30, duration: "once", name: "Bienvenue −30 %" });
+    await stripe.promotionCodes.create({ coupon: coupon.id, code: CODE, restrictions: { first_time_transaction: true } });
+    console.log(`✅ Code promo ${CODE} créé (−30 % le 1er mois)`);
+  } else console.log(`↺ Code promo ${CODE} déjà présent`);
+  env.WELCOME_PROMO_CODE = CODE;
+
   const url = `${app}/api/webhooks/stripe`;
   const hooks = await stripe.webhookEndpoints.list({ limit: 100 });
   for (const h of hooks.data.filter((h) => h.url === url)) await stripe.webhookEndpoints.del(h.id);

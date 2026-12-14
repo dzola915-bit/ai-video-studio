@@ -1,6 +1,7 @@
 // Abonnements Stripe à prélèvement automatique (France).
 // Tous les traitements de webhook n'utilisent que le contenu de l'événement (pas d'appel réseau),
 // ce qui les rend rapides, idempotents et testables.
+import { rewardReferral } from "./growth";
 import type Stripe from "stripe";
 import type { User } from "@prisma/client";
 import { prisma } from "./db";
@@ -169,6 +170,7 @@ export async function handleStripeEvent(event: Stripe.Event) {
         const balance = await addCredits(user.id, PLANS[plan].monthlyCredits, reason, inv.id);
         await prisma.user.update({ where: { id: user.id }, data: { plan, subscriptionStatus: "active" } });
         await sendEmail(user.email, "orderPaid", templates.orderPaid(`Abonnement ${PLANS[plan].name}`, balance));
+        await rewardReferral(user.id);
       }
       break;
     }

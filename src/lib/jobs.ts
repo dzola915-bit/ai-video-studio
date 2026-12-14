@@ -5,6 +5,7 @@ import { MOCK_PREFIX } from "./providers/mock";
 import { refundGeneration } from "./credits";
 import { logError } from "./errors";
 import { deleteFile, readFile, saveFile } from "./storage";
+import { addWatermark } from "./watermark";
 import { sendEmail, templates } from "./email";
 import { LOW_CREDITS_THRESHOLD, type ModeId } from "./plans";
 import type { Generation } from "@prisma/client";
@@ -112,6 +113,9 @@ async function complete(g: Generation, url: string) {
     }
     if (buf.length > 500 * 1024 * 1024) throw new Error("Vidéo trop volumineuse");
     videoPath = await saveFile(`videos/${g.userId}/${g.id}.mp4`, buf);
+    // Plan d'essai : filigrane (les abonnés téléchargent sans filigrane)
+    const owner = await prisma.user.findUnique({ where: { id: g.userId }, select: { plan: true } });
+    if (owner?.plan === "FREE" && !(await addWatermark(videoPath))) await logError("job:watermark", "Filigrane non appliqué", { generationId: g.id }, g.userId);
   } catch (e) {
     await logError("job:download", e, { generationId: g.id, url }, g.userId);
   }

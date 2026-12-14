@@ -1,5 +1,6 @@
 import { prisma } from "./db";
 import { runBillingMaintenance } from "./payments";
+import { runEngagement } from "./growth";
 import { checkLowCredits } from "./jobs";
 import { sendEmail, templates } from "./email";
 import { LOW_CREDITS_THRESHOLD, fmtEur } from "./plans";
@@ -9,6 +10,7 @@ import { deleteFile } from "./storage";
 export async function runDaily() {
   const since = new Date(Date.now() - 86_400_000);
   const billing = await runBillingMaintenance();
+  const engagement = await runEngagement();
 
   const low = await prisma.user.findMany({ where: { credits: { lte: LOW_CREDITS_THRESHOLD }, lowCreditsNotifiedAt: null, plan: { not: "FREE" } }, select: { id: true } });
   for (const u of low) await checkLowCredits(u.id);
@@ -35,6 +37,7 @@ export async function runDaily() {
     "Erreurs techniques": errors, "Paiements à confirmer": pending,
     "Rappels de renouvellement": billing.remindersSent, "Plans expirés": billing.expiredPlans,
     "Images supprimées (30 j)": stale.length,
+    "Emails « 1re vidéo »": engagement.firstVideo, "Offres de bienvenue": engagement.offers,
   };
   if (process.env.ADMIN_REPORT_EMAIL) await sendEmail(process.env.ADMIN_REPORT_EMAIL, "adminReport", templates.adminReport(report));
   return report;

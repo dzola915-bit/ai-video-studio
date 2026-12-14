@@ -121,11 +121,21 @@ r = await admin(`/api/admin/users/${user.id}`, { method: "PATCH", json: { action
 r = await u("/api/generations", { method: "POST", json: { mode: "TEXT_TO_VIDEO", prompt: "Depois da suspensão", duration: 5, aspect: "16:9" } });
 assert(r.status === 401, "conta suspensa → sessão revogada imediatamente");
 
+// Emails d'accompagnement (préparés avant la tâche quotidienne)
+const old2 = new Date(Date.now() - 2 * 86400000), old5 = new Date(Date.now() - 5 * 86400000);
+const idleU = await prisma.user.create({ data: { email: `idle${Date.now()}@example.com`, passwordHash: "x", emailVerified: old2, createdAt: old2 } });
+const offerU = await prisma.user.create({ data: { email: `offre${Date.now()}@example.com`, passwordHash: "x", emailVerified: old5, createdAt: old5, marketingConsent: true } });
+const noConsentU = await prisma.user.create({ data: { email: `nocons${Date.now()}@example.com`, passwordHash: "x", emailVerified: old5, createdAt: old5, nudgeStage: 1 } });
+
 // Cron
 r = await fetch(BASE + "/api/cron/daily", { method: "POST" });
 assert(r.status === 401, "cron protegido por segredo");
 r = await fetch(BASE + "/api/cron/daily", { method: "POST", headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } });
 assert(r.status === 200, "tarefa diária (renovações, alertas, relatório) executada");
+assert((await prisma.user.findUnique({ where: { id: idleU.id } })).nudgeStage === 1, "J+1 sans vidéo → email « première vidéo »");
+assert((await prisma.user.findUnique({ where: { id: offerU.id } })).nudgeStage === 2, "J+4 avec consentement → offre de bienvenue");
+assert((await prisma.user.findUnique({ where: { id: noConsentU.id } })).nudgeStage === 1, "sans consentement marketing → aucune offre promotionnelle (RGPD)");
+assert((await prisma.errorLog.count({ where: { source: "job:watermark" } })) === 0, "filigrane appliqué aux vidéos d'essai");
 r = await fetch(BASE + "/api/webhooks/stripe", { method: "POST", body: "{}", headers: { "stripe-signature": "fake" } });
 assert(r.status === 400, "webhook Stripe rejette une signature falsifiée");
 
@@ -162,6 +172,20 @@ if (process.env.STRIPE_WEBHOOK_SECRET && process.env.STRIPE_PRICE_PRO) {
   await send("customer.subscription.deleted", subObj(B, { status: "canceled" }));
   x = await prisma.user.findUnique({ where: { id: sub.id } });
   assert(x.plan === "FREE" && x.stripeSubscriptionId === null, "Stripe : résiliation → retour au plan Essai");
+
+  // Parrainage : +50 crédits chacun au premier abonnement payé du filleul, une seule fois
+  const parrain = await prisma.user.create({ data: { email: `parrain${Date.now()}@example.com`, passwordHash: "x", referralCode: `P${Date.now().toString(36).toUpperCase()}` } });
+  const f = client();
+  const femail = `filleul${Date.now()}@example.com`;
+  let fr = await f("/api/auth/register", { method: "POST", json: { name: "Filleul Test", email: femail, password: "Segura2026", acceptTerms: true, ref: parrain.referralCode } });
+  const filleul = await prisma.user.findUnique({ where: { email: femail } });
+  assert(fr.status === 200 && filleul.referredById === parrain.id && filleul.referralCode, "inscription avec lien de parrainage");
+  const fcus = `cus_f${Date.now()}`;
+  const finv = (id) => ({ ...inv(id, process.env.STRIPE_PRICE_STARTER, "subscription_create"), customer: fcus, subscription_details: { metadata: { userId: filleul.id } } });
+  await send("invoice.paid", finv("in_f1"));
+  await send("invoice.paid", { ...finv("in_f2"), billing_reason: "subscription_cycle" });
+  const [fx, px] = await Promise.all([prisma.user.findUnique({ where: { id: filleul.id } }), prisma.user.findUnique({ where: { id: parrain.id } })]);
+  assert(fx.credits === 20 + 150 + 50 + 150 && px.credits === 50, "parrainage : +50 crédits pour le filleul et le parrain (une seule fois)");
 }
 
 console.log(`\n🎉 ${ok} verificações passaram`);

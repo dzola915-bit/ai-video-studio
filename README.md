@@ -15,6 +15,7 @@ Plateforme SaaS complète, en français : abonnements en euros et génération d
 | Crédits | Débit **atomique** avant tout appel payant, remboursement automatique en cas d'échec, journal complet |
 | Paiements | Carte bancaire (Stripe), virement sur votre IBAN (Revolut accepté, validation admin en 1 clic) |
 | Abonnements | Starter / Pro / Business **à prélèvement automatique** (Stripe), espace client (changer de plan, carte, factures, résilier), relances d'impayés ; ou prépayé 30 jours par virement |
+| Croissance | Modèles prêts à l'emploi (bijoux, mode, cosmétique, déco, food, tech, promo), filigrane sur l'essai gratuit, parrainage (+50 crédits chacun), emails d'accompagnement J+1 / J+4 (offre −30 % avec consentement) |
 | Légal France | Mentions légales, CGV, renonciation au droit de rétractation (L221-28), « TVA non applicable, art. 293 B du CGI », médiateur, RGPD/CNIL |
 | Admin | Revenus, MRR, coûts API & marge, utilisateurs, crédits, suspension, paiements à valider, générations, remboursements, erreurs |
 | Automatisation | Emails : confirmation, vidéo prête, échec, crédits faibles, paiement, renouvellement, expiration, rapport quotidien admin |
@@ -43,5 +44,5 @@ Avec `ENABLE_MOCK_PROVIDER=true`, tout fonctionne **sans clé API** : la photo e
 
 ```bash
 npm run build && npm start   # serveur
-node tests/e2e.mjs           # 37 vérifications de bout en bout (Stripe : définir STRIPE_WEBHOOK_SECRET et STRIPE_PRICE_* factices)
+node tests/e2e.mjs           # 43 vérifications de bout en bout (Stripe : définir STRIPE_WEBHOOK_SECRET et STRIPE_PRICE_* factices)
 ```

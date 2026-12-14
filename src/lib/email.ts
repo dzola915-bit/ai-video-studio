@@ -77,6 +77,24 @@ export function templatesFor(lang: Lang) {
       html: L(t("Paiement refusé"), t("Le renouvellement a échoué. Mettez à jour votre moyen de paiement pour éviter l'interruption du service."),
         { label: t("Mettre à jour le paiement"), url: `${APP()}/app/billing` }),
     }),
+    firstVideo: (credits: number) => ({
+      subject: t("Votre première vidéo en 2 minutes 🎬"),
+      html: L(t("Prêt pour votre première vidéo ?"), t("Il vous reste <b>{n}</b> crédits offerts. Prenez votre produit en photo avec votre téléphone, choisissez un <b>modèle prêt à l'emploi</b> (bijoux, mode, cosmétique, déco…) et votre vidéo est prête en quelques minutes.", { n: credits }),
+        { label: t("Créer ma première vidéo"), url: `${APP()}/app/create?mode=PRODUCT_TO_VIDEO` }),
+    }),
+    welcomeOffer: (code?: string) => ({
+      subject: code ? t("−30 % sur votre premier mois 🎁") : t("Passez à la vitesse supérieure 🚀"),
+      html: L(t("Des vidéos sans filigrane, tous les mois"),
+        `${t("Avec un abonnement, vos vidéos sont <b>sans filigrane</b>, en HD, et vous recevez des crédits chaque mois. Résiliable à tout moment.")}` +
+        (code ? `<p style="font-size:18px;margin:16px 0">${t("Code de bienvenue : <b style=\"color:#fff\">{c}</b> (−30 % le premier mois)", { c: esc(code) })}</p>` : ""),
+        { label: t("Voir les offres"), url: `${APP()}/app/billing` }),
+    }),
+    referralReward: (bonus: number, credits: number, sponsor: boolean) => ({
+      subject: t("+{n} crédits offerts 🎁", { n: bonus }),
+      html: L(t("Merci !"), (sponsor ? t("Une personne que vous avez invitée vient de s'abonner.") : t("Bienvenue parmi les abonnés !")) + " " +
+        t("Vous recevez <b>{n}</b> crédits offerts. Solde : <b>{c}</b> crédits.", { n: bonus, c: credits }),
+        { label: t("Créer une vidéo"), url: `${APP()}/app/create` }),
+    }),
     adminNewOrder: (email: string, p: PaymentInstructions) => ({
       subject: t("💰 Nouvelle commande {code} – {amount}", { code: p.orderCode, amount: fmtEur(p.amountEur) }),
       html: L(t("Nouvelle commande à confirmer"), `${t("Client")}: <b>${esc(email)}</b>${instructionsHtml(t, p)}${t("Vérifiez la réception sur le compte bancaire puis confirmez dans l'admin.")}`,

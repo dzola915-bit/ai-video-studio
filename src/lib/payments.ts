@@ -132,6 +132,7 @@ export async function markOrderPaid(orderId: string, info: { externalId?: string
     }
   }
   await sendEmail(u.email, "orderPaid", templates.orderPaid(orderLabel(order), balance));
+  if (order.kind === "SUBSCRIPTION") await (await import("./growth")).rewardReferral(u.id);
 }
 
 

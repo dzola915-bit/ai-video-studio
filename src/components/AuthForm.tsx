@@ -18,7 +18,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
       if (mode === "register") {
         await api("/api/auth/register", { method: "POST", json: {
           name: f.get("name"), email: f.get("email"), phone: f.get("phone"), password: f.get("password"),
-          acceptTerms: f.get("terms") === "on", marketing: f.get("marketing") === "on" } });
+          acceptTerms: f.get("terms") === "on", marketing: f.get("marketing") === "on", ref: sp.get("ref") } });
         router.push("/app?welcome=1");
       } else {
         const r = await api("/api/auth/login", { method: "POST", json: { email: f.get("email"), password: f.get("password") } });

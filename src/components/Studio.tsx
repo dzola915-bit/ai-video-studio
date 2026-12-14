@@ -9,6 +9,18 @@ const PRESENTERS = [
   ["woman_casual", "👩 Jeune femme décontractée"], ["man_casual", "🧑 Jeune homme streetwear"],
 ];
 const STYLES = ["", "Luxe et élégant", "Coloré et joyeux", "Minimaliste", "Parisien chic", "Néon nocturne"];
+// Modèles prêts à l'emploi : un clic remplit le mode, la description et le style
+const TEMPLATES: { icon: string; label: string; mode: ModeId; style: string; prompt: string }[] = [
+  { icon: "💍", label: "Bijoux", mode: "PRODUCT_TO_VIDEO", style: "Luxe et élégant", prompt: "Bijou posé sur du velours noir, rotation lente, reflets scintillants, gros plan sur les détails" },
+  { icon: "👗", label: "Mode", mode: "PRODUCT_TO_VIDEO", style: "Parisien chic", prompt: "Vêtement présenté sur un portant dans une boutique lumineuse, le tissu bouge légèrement, plan qui se rapproche" },
+  { icon: "💄", label: "Cosmétique", mode: "PRODUCT_TO_VIDEO", style: "Minimaliste", prompt: "Produit de beauté sur un fond pastel avec des gouttes d'eau et des pétales, lumière douce du matin" },
+  { icon: "🌙", label: "Déco & lampes", mode: "PRODUCT_TO_VIDEO", style: "", prompt: "Objet déco dans un salon cosy le soir, lumière chaude et douce, caméra qui tourne lentement autour" },
+  { icon: "🍰", label: "Food", mode: "PRODUCT_TO_VIDEO", style: "Coloré et joyeux", prompt: "Plat appétissant sur une table en bois, vapeur légère, gros plan gourmand, lumière naturelle" },
+  { icon: "📱", label: "Tech & gadgets", mode: "PRODUCT_TO_VIDEO", style: "Néon nocturne", prompt: "Gadget high-tech sur une surface noire brillante, reflets néon bleus et violets, rotation lente" },
+  { icon: "📣", label: "Promo -30 %", mode: "ADVERTISING_VIDEO", style: "Coloré et joyeux", prompt: "Publicité dynamique pour une promotion de -30 % ce week-end, rythme rapide, ambiance festive" },
+  { icon: "🧑‍💼", label: "Présentateur", mode: "HUMAN_AI_VIDEO", style: "", prompt: "Présente ce produit avec enthousiasme et explique pourquoi il est parfait au quotidien" },
+];
+
 const IDEAS: Record<ModeId, string> = {
   TEXT_TO_VIDEO: "Coucher de soleil sur la Seine à Paris, vue aérienne au drone, péniches qui naviguent",
   IMAGE_TO_VIDEO: "Les cheveux et la robe bougent doucement avec le vent, sourire naturel",
@@ -73,6 +85,19 @@ export function Studio({ credits, maxDuration, verified, initialMode }: { credit
               <div className="text-xs text-slate-400">{MODES[id].desc}</div>
             </button>
           ))}
+        </div>
+
+        <div className="card p-5">
+          <label className="label">⚡ Modèles prêts à l'emploi</label>
+          <div className="flex flex-wrap gap-2">
+            {TEMPLATES.map((tp) => (
+              <button key={tp.label} onClick={() => { setMode(tp.mode); setPrompt(tp.prompt); setStyle(tp.style); setAspect("9:16"); }}
+                className="rounded-full border border-ink-600 px-3 py-1.5 text-sm text-slate-200 transition hover:border-brand-500 hover:bg-brand-500/10">
+                {tp.icon} {tp.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-slate-500">Format vertical 9:16, idéal pour TikTok, Reels et Stories. Vous pouvez tout modifier ensuite.</p>
         </div>
 
         {m.needsImage && (
